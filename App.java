@@ -1,0 +1,17 @@
+import com.sun.net.httpserver.HttpServer; // Webページの要求を受け取って返事をする仕組みを使います。
+import java.net.InetSocketAddress; // 待ち受けに使う番号を指定するために使います。
+public class App { // プログラムをまとめる App という入れ物を作ります。
+    public static void main(String[] args) throws Exception { // ここから実行し、問題が起きたら呼び出し元に伝えます。
+        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0); // 8080 番で待ち受けるサーバーを用意します。
+        server.createContext("/", exchange -> { // 「/」への要求を受け取ったとき、ここに書いた処理を実行します。
+            String message = "Hello, Server!"; // ブラウザに表示する文字を message に入れます。
+            exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8"); // 普通の文字だけの返事で、文字の読み取り方は UTF-8 だと伝えます。
+            byte[] body = message.getBytes("UTF-8"); // 文字を UTF-8 のルールで、送信できるデータに変えます。
+            exchange.sendResponseHeaders(200, body.length); // 成功を表す 200 と、送るデータの長さを伝えます。
+            exchange.getResponseBody().write(body); // 文字のデータをブラウザに送ります。
+            exchange.getResponseBody().close(); // 返事の送信を終えます。
+        }); // 「/」への要求を受け取ったときの処理の登録を終えます。
+        server.start(); // サーバーの待ち受けを始めます。
+        System.out.println("サーバー起動: http://localhost:8080 （止めるときは Ctrl+C）"); // 起動したことと止め方をターミナルに表示します。
+    } // 最初に実行される処理の終わりです。
+} // App の終わりです。
