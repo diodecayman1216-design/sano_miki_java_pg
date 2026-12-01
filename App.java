@@ -4,8 +4,17 @@ public class App { // プログラムをまとめる App という入れ物を�
     public static void main(String[] args) throws Exception { // ここから実行し、問題が起きたら呼び出し元に伝えます。
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0); // 8080 番で待ち受けるサーバーを用意します。
         server.createContext("/", exchange -> { // 「/」への要求を受け取ったとき、ここに書いた処理を実行します。
-            System.out.println("ハンドラが動いた");
-            String message = "やっほーわーい"; // ブラウザに表示する文字を message に入れます。
+            String path = exchange.getRequestURI().getPath(); // アクセス先のパス（住所の /hello などの部分）を取り出します。
+            String message;
+            if (path.equals("/hello")) { // パスが「/hello」と同じかを比べます。
+                message = "こんにちは！";
+            } else if (path.equals("/bye")) {
+                message = "さようなら！";
+            } else if (path.equals("/study")) {
+                message = "勉強がんばれ！";
+            } else {
+                message = "ページが見つかりません";
+            }
             exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8"); // 普通の文字だけの返事で、文字の読み取り方は UTF-8 だと伝えます。
             byte[] body = message.getBytes("UTF-8"); // 文字を UTF-8 のルールで、送信できるデータに変えます。
             exchange.sendResponseHeaders(200, body.length); // 成功を表す 200 と、送るデータの長さを伝えます。
