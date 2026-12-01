@@ -7,11 +7,33 @@ import java.util.List; // 項目を順番に並べる一覧を扱うために使
 public class App { // プログラムをまとめる App という入れ物を作ります。
     public static void main(String[] args) throws Exception { // ここから実行し、問題が起きたら呼び出し元に伝えます。
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0); // 8080 番で待ち受けるサーバーを用意します。
+        List<String> todos = new ArrayList<>(); // 追加した Todo を覚えておく空の一覧を、起動時に一度だけ作ります。
         server.createContext("/", exchange -> { // 「/」への要求を受け取ったとき、ここに書いた処理を実行します。
             String path = exchange.getRequestURI().getPath(); // アクセス先のパス（住所の /hello などの部分）を取り出します。
+            String method = exchange.getRequestMethod(); // GET（表示の要求）か POST（フォームの送信）かを取り出します。
             String message;
             exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8"); // 普通の文字だけの返事で、文字の読み取り方は UTF-8 だと伝えます。
-            if (path.equals("/hello")) { // パスが「/hello」と同じかを比べます。
+            if (path.equals("/add") && method.equals("POST")) { // 「/add」にフォームが送信されたときに実行します。
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8); // 送られたデータを UTF-8 で文字に直します。
+                String value = body.substring(5); // 先頭の「todo=」の5文字を飛ばして入力を取り出します。
+                String todo = URLDecoder.decode(value, StandardCharsets.UTF_8); // 送信用に変換された日本語などの文字を元に戻します。
+                if (!todo.isEmpty()) { // 入力が空でないときだけ、次の行を実行します。
+                    todos.add(todo); // 入力した Todo を一覧に追加します。
+                } // 空かどうかを確かめる処理を終えます。
+                exchange.getResponseHeaders().set("Location", "/"); // ブラウザに戻り先が「/」だと伝えます。
+                exchange.sendResponseHeaders(303, -1); // 303（指定されたページを開く合図）を、本文なしで返します。
+                exchange.close(); // フォームの送信への返事を終えます。
+                return; // ここで今回の処理を終えます。
+            } else if (path.equals("/")) { // 「/」を開いたときにフォームと一覧を表示します。
+                String html = "<form method='post' action='/add'><input name='todo'><button>追加</button></form>"; // 入力欄と追加ボタンを作ります。
+                html += "<ul>"; // HTML（ページの表示を指定する書き方）で、箇条書きを始めます。
+                for (String todo : todos) { // 一覧から項目を順番に1件ずつ取り出します。
+                    html += "<li>" + todo + "</li>"; // 取り出した項目を箇条書きに1件追加します。
+                } // すべての項目を追加したら、繰り返しを終えます。
+                html += "</ul>"; // 箇条書きを閉じます。
+                message = html; // フォームと箇条書きを返事の中身にします。
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8"); // HTML の返事で、文字の読み取り方は UTF-8 だと伝えます。
+            } else if (path.equals("/hello")) { // パスが「/hello」と同じかを比べます。
                 String query = exchange.getRequestURI().getRawQuery(); // URLの「?」の後ろにある文字を取り出します。
                 System.out.println("query = " + query);
                 String name;
@@ -22,19 +44,6 @@ public class App { // プログラムをまとめる App という入れ物を�
                     name = URLDecoder.decode(name, StandardCharsets.UTF_8); // 「%」を使って表された文字を元に戻します。
                 }
                 message = "こんにちは、" + name + "さん！"; // 名前と前後の文字をつなげて返事を作ります。
-            } else if (path.equals("/todos")) { // アクセス先が「/todos」なら、買い物の一覧を作ります。
-                List<String> todos = new ArrayList<>(); // 文字を入れる空の一覧を作ります。
-                todos.add("牛乳を買う"); // 一覧に牛乳の項目を追加します。
-                todos.add("卵を買う"); // 一覧に卵の項目を追加します。
-                todos.add("パンを買う"); // 一覧にパンの項目を追加します。
-                todos.add("ノートを買う");
-                String html = "<ul>"; // HTML（ページの表示を指定する書き方）で、箇条書きを始めます。
-                for (String todo : todos) { // 一覧から項目を順番に1件ずつ取り出します。
-                    html += "<li>" + todo + "</li>"; // 取り出した項目を箇条書きに1件追加します。
-                } // すべての項目を追加したら、繰り返しを終えます。
-                html += "</ul>"; // 箇条書きを閉じます。
-                message = html; // 組み立てた箇条書きを返事の中身にします。
-                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8"); // HTML の返事で、文字の読み取り方は UTF-8 だと伝えます。
             } else if (path.equals("/bye")) {
                 message = "さようなら！";
             } else if (path.equals("/study")) {
