@@ -1,5 +1,7 @@
 import com.sun.net.httpserver.HttpServer; // Webページの要求を受け取って返事をする仕組みを使います。
 import java.net.InetSocketAddress; // 待ち受けに使う番号を指定するために使います。
+import java.net.URLDecoder; // URL用に変換された文字を元に戻すために使います。
+import java.nio.charset.StandardCharsets; // 文字の読み取り方に UTF-8 を指定するために使います。
 public class App { // プログラムをまとめる App という入れ物を作ります。
     public static void main(String[] args) throws Exception { // ここから実行し、問題が起きたら呼び出し元に伝えます。
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0); // 8080 番で待ち受けるサーバーを用意します。
@@ -7,7 +9,16 @@ public class App { // プログラムをまとめる App という入れ物を�
             String path = exchange.getRequestURI().getPath(); // アクセス先のパス（住所の /hello などの部分）を取り出します。
             String message;
             if (path.equals("/hello")) { // パスが「/hello」と同じかを比べます。
-                message = "こんにちは！";
+                String query = exchange.getRequestURI().getRawQuery(); // URLの「?」の後ろにある文字を取り出します。
+                System.out.println("query = " + query);
+                String name;
+                if (query == null || query.equals("name=")) { // 「?」の後ろの情報がないか、名前が空ならゲストにします。
+                    name = "ゲスト";
+                } else {
+                    name = query.substring(5); // 先頭の「name=」の5文字を飛ばして名前を取り出します。
+                    name = URLDecoder.decode(name, StandardCharsets.UTF_8); // 「%」を使って表された文字を元に戻します。
+                }
+                message = "こんにちは、" + name + "さん！"; // 名前と前後の文字をつなげて返事を作ります。
             } else if (path.equals("/bye")) {
                 message = "さようなら！";
             } else if (path.equals("/study")) {
