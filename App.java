@@ -83,6 +83,15 @@ public class App {
         return escaped.toString(); // 変換した文字列を返します。
     } // エスケープ処理を終えます。
 
+    // HTMLで特別な意味を持つ文字を変換する
+    private static String escapeHtml(String value) {
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
     private static void handleRequest(HttpExchange exchange) throws IOException {
         try (exchange) {
             try {
@@ -108,6 +117,27 @@ public class App {
             }
             redirectToList(exchange);
             return;
+            
+            } else if (path.equals("/edit") && method.equals("POST")) {
+    // 編集対象のIDと新しいタイトルを取得する
+    String query = exchange.getRequestURI().getQuery();
+    String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+
+    if (query != null && query.startsWith("id=") && body.startsWith("todo=")) {
+        try {
+            int id = Integer.parseInt(query.substring(3));
+            String title = URLDecoder.decode(body.substring(5), StandardCharsets.UTF_8);
+
+            if (!title.isBlank()) {
+                editTodo(id, title);
+            }
+        } catch (IllegalArgumentException e) {
+            // 正しくない入力は無視する
+        }
+    }
+
+    redirectToList(exchange);
+    return;
         } else if ((path.equals("/done") || path.equals("/delete")) && method.equals("GET")) {
             String query = exchange.getRequestURI().getQuery();
             if (query != null && query.startsWith("id=") && query.length() > 3) {
@@ -125,6 +155,17 @@ public class App {
             redirectToList(exchange);
             return;
         } else if (path.equals("/")) { // 「/」を開いたときにフォームと一覧を表示します。
+            // 編集対象のIDを取得する
+            int editId = -1;
+            String query = exchange.getRequestURI().getQuery();
+
+            if (query != null && query.startsWith("edit=")) {
+                try {
+                    editId = Integer.parseInt(query.substring(5));
+                } catch (NumberFormatException e) {
+                    editId = -1;
+                }
+            }
             String html = "<!doctype html><html lang='ja'><head>"
                     + "<meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1'>"
                     + "<title>私のToDoリスト</title>"
@@ -166,10 +207,19 @@ public class App {
                     if (todo.isDone()) { // ★変更 完了している項目だけ、印を付けます。
                         mark = " ✔"; // ★変更 タイトルの後ろに付ける印です。
                     } // ★変更 印を付ける処理を終えます。
-                    html += "<li>" + todo.getTitle() + mark
-        + " <a href='/?edit=" + todo.getId() + "'>編集</a>"
-        + " <a href='/done?id=" + todo.getId() + "'>完了</a>"
-        + " <a href='/delete?id=" + todo.getId() + "'>削除</a></li>";
+                      // 編集対象かどうかを判定する
+                    if (todo.getId() == editId) {
+                        html += "<li><form method='post' action='/edit?id=" + todo.getId() + "'>"
+                                + "<input name='todo' value='" + escapeHtml(todo.getTitle()) + "' required>"
+                                + "<button>保存</button>"
+                                + " <a href='/'>取消</a>"
+                                + "</form></li>";
+                    } else {
+                        html += "<li>" + escapeHtml(todo.getTitle()) + mark
+                                + " <a href='/?edit=" + todo.getId() + "'>編集</a>"
+                                + " <a href='/done?id=" + todo.getId() + "'>完了</a>"
+                                + " <a href='/delete?id=" + todo.getId() + "'>削除</a></li>";
+                    }
                 } // すべての項目を追加したら、繰り返しを終えます。
                 html += "</ul>"; // 箇条書きを閉じます。
             }
@@ -279,6 +329,17 @@ public class App {
             statement.setString(1, title);
             statement.setInt(2, Integer.MAX_VALUE);
             return statement.executeUpdate() == 1;
+        }
+    }
+
+    // Todoのタイトルを更新する
+    private static void editTodo(int id, String title) throws SQLException {
+        try (Connection connection = connect();
+                PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE todos SET title = ? WHERE id = ?")) {
+            statement.setString(1, title);
+            statement.setInt(2, id);
+            statement.executeUpdate();
         }
     }
 
