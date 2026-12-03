@@ -144,10 +144,19 @@ public class App {
             }
 
             int undoneCount = totalCount - doneCount;
+            // 達成率を計算する
+            int progress = 0;
+
+            if (totalCount > 0) {
+                progress = (int) Math.round((double) doneCount / totalCount * 100);
+            }
             // Todoの件数を画面に表示する
             html += "<p>全件：" + totalCount + "件　";
             html += "未完了：" + undoneCount + "件　";
             html += "完了：" + doneCount + "件</p>";
+            // 達成率と進捗バーを表示する
+            html += "<p>達成率：" + progress + "%</p>";
+            html += "<progress value='" + progress + "' max='100'></progress>";
             if (todos.isEmpty()) { // 一覧が 0 件なら、代わりにメッセージを表示します。
                 html += "<p>なんにもなし！</p>";
             } else {
