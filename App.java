@@ -166,9 +166,10 @@ public class App {
                     if (todo.isDone()) { // ★変更 完了している項目だけ、印を付けます。
                         mark = " ✔"; // ★変更 タイトルの後ろに付ける印です。
                     } // ★変更 印を付ける処理を終えます。
-                    html += "<li>" + todo.getTitle() + mark + " <a href='/done?id=" + todo.getId()
-                            + "'>完了</a> <a href='/delete?id=" + todo.getId() + "'>削除</a></li>"; // ★追加
-                                                                                                // 項目の番号を入れた「完了」「削除」のリンクを付けます。
+                    html += "<li>" + todo.getTitle() + mark
+        + " <a href='/?edit=" + todo.getId() + "'>編集</a>"
+        + " <a href='/done?id=" + todo.getId() + "'>完了</a>"
+        + " <a href='/delete?id=" + todo.getId() + "'>削除</a></li>";
                 } // すべての項目を追加したら、繰り返しを終えます。
                 html += "</ul>"; // 箇条書きを閉じます。
             }
