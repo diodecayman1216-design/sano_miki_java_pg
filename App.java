@@ -322,6 +322,21 @@ public class App {
                 if (!hasDueDate) {
                     statement.executeUpdate("ALTER TABLE todos ADD COLUMN due_date TEXT");
                 }
+                // カテゴリの項目が存在するか確認する
+                boolean hasCategory = false;
+
+                try (ResultSet columns = statement.executeQuery("PRAGMA table_info(todos)")) {
+                    while (columns.next()) {
+                        if (columns.getString("name").equals("category")) {
+                            hasCategory = true;
+                        }
+                    }
+                }
+
+                // カテゴリの項目がなければ追加する
+                if (!hasCategory) {
+                    statement.executeUpdate("ALTER TABLE todos ADD COLUMN category TEXT");
+                }
                 connection.commit();
             } catch (SQLException | IOException e) {
                 connection.rollback();
@@ -393,16 +408,16 @@ public class App {
     }
 
     // Todoのタイトルと締め切り日を更新する
-private static void editTodo(int id, String title, String dueDate) throws SQLException {
-    try (Connection connection = connect();
-            PreparedStatement statement = connection.prepareStatement(
-                    "UPDATE todos SET title = ?, due_date = ? WHERE id = ?")) {
-        statement.setString(1, title);
-        statement.setString(2, dueDate);
-        statement.setInt(3, id);
-        statement.executeUpdate();
+    private static void editTodo(int id, String title, String dueDate) throws SQLException {
+        try (Connection connection = connect();
+                PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE todos SET title = ?, due_date = ? WHERE id = ?")) {
+            statement.setString(1, title);
+            statement.setString(2, dueDate);
+            statement.setInt(3, id);
+            statement.executeUpdate();
+        }
     }
-}
 
     private static void updateTodo(String sql, int id) throws SQLException {
         try (Connection connection = connect(); PreparedStatement statement = connection.prepareStatement(sql)) {
