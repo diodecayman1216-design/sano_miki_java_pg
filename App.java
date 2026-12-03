@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList; // 項目を追加できる一覧を作るために使います。
 import java.util.List; // 項目を順番に並べる一覧を扱うために使います。
+
 public class App {
     private static final String DATABASE_URL = "jdbc:sqlite:todos.db";
     private static final Path CSV_FILE = Path.of("todos.csv");
@@ -49,7 +50,9 @@ public class App {
             } // 読み込み時のエラー処理を終えます。
             java.util.StringJoiner json = new java.util.StringJoiner(",", "[", "]"); // 要素をカンマで区切り、0 件なら空配列にします。
             for (Todo todo : todos) { // Todo を一覧の順に処理します。
-                json.add("{\"title\":\"" + escapeJson(todo.getTitle()) + "\",\"done\":" + todo.isDone() + "}"); // タイトルと真偽値を JSON に追加します。
+                json.add("{\"title\":\"" + escapeJson(todo.getTitle()) + "\",\"done\":" + todo.isDone() + "}"); // タイトルと真偽値を
+                                                                                                                // JSON
+                                                                                                                // に追加します。
             } // 全 Todo の追加を終えます。
             byte[] body = json.toString().getBytes(StandardCharsets.UTF_8); // JSON を UTF-8 のバイト列に変換します。
             exchange.getResponseHeaders().set("Content-Type", "application/json"); // JSON のメディアタイプを指定します。
@@ -130,6 +133,21 @@ public class App {
                     + "</head><body><h1>私のToDoリスト</h1>";
             html += "<form method='post' action='/add'><input name='todo'><button>追加</button></form>"; // 入力欄と追加ボタンを作ります。
             List<Todo> todos = readTodos();
+            // Todoの件数を計算する
+            int totalCount = todos.size();
+            int doneCount = 0;
+
+            for (Todo todo : todos) {
+                if (todo.isDone()) {
+                    doneCount++;
+                }
+            }
+
+            int undoneCount = totalCount - doneCount;
+            // Todoの件数を画面に表示する
+            html += "<p>全件：" + totalCount + "件　";
+            html += "未完了：" + undoneCount + "件　";
+            html += "完了：" + doneCount + "件</p>";
             if (todos.isEmpty()) { // 一覧が 0 件なら、代わりにメッセージを表示します。
                 html += "<p>なんにもなし！</p>";
             } else {
@@ -139,12 +157,15 @@ public class App {
                     if (todo.isDone()) { // ★変更 完了している項目だけ、印を付けます。
                         mark = " ✔"; // ★変更 タイトルの後ろに付ける印です。
                     } // ★変更 印を付ける処理を終えます。
-                    html += "<li>" + todo.getTitle() + mark + " <a href='/done?id=" + todo.getId() + "'>完了</a> <a href='/delete?id=" + todo.getId() + "'>削除</a></li>"; // ★追加 項目の番号を入れた「完了」「削除」のリンクを付けます。
+                    html += "<li>" + todo.getTitle() + mark + " <a href='/done?id=" + todo.getId()
+                            + "'>完了</a> <a href='/delete?id=" + todo.getId() + "'>削除</a></li>"; // ★追加
+                                                                                                // 項目の番号を入れた「完了」「削除」のリンクを付けます。
                 } // すべての項目を追加したら、繰り返しを終えます。
                 html += "</ul>"; // 箇条書きを閉じます。
             }
             message = html + "</body></html>"; // ページ全体を返事の中身にします。
-            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8"); // HTML の返事で、文字の読み取り方は UTF-8 だと伝えます。
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8"); // HTML の返事で、文字の読み取り方は UTF-8
+                                                                                           // だと伝えます。
         } else { // ★変更 /hello、/bye、/study の分岐を削除し、残りはここで受け取ります。
             message = "ページが見つかりません";
         }
