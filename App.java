@@ -83,6 +83,38 @@ public class App {
         return escaped.toString(); // 変換した文字列を返します。
     } // エスケープ処理を終えます。
 
+    // カテゴリが正しい選択肢か確認する
+    private static boolean isValidCategory(String category) {
+        return category != null && List.of(
+                "買い物", "勉強", "家事", "仕事",
+                "予定", "その他", "急ぎ", "趣味").contains(category);
+    }
+
+    // カテゴリのプルダウンを作る
+    private static String categorySelect(String selectedCategory) {
+        String[] categories = {
+                "買い物", "勉強", "家事", "仕事",
+                "予定", "その他", "急ぎ", "趣味"
+        };
+
+        String html = "<select name='category' required>";
+        html += "<option value=''>カテゴリを選択</option>";
+
+        for (String category : categories) {
+            String selected = "";
+
+            if (category.equals(selectedCategory)) {
+                selected = " selected";
+            }
+
+            html += "<option value='" + category + "'" + selected + ">"
+                    + category + "</option>";
+        }
+
+        html += "</select>";
+        return html;
+    }
+
     // HTMLで特別な意味を持つ文字を変換する
     private static String escapeHtml(String value) {
         return value.replace("&", "&amp;")
@@ -113,6 +145,7 @@ public class App {
             // タイトルと締め切り日を別々に取得する
             String title = "";
             String dueDate = null;
+            String category = null;
 
             for (String field : body.split("&")) {
                 if (field.startsWith("todo=")) {
@@ -122,9 +155,12 @@ public class App {
                     if (!date.isEmpty()) {
                         dueDate = date;
                     }
+                } else if (field.startsWith("category=")) {
+                    category = URLDecoder.decode(field.substring(9), StandardCharsets.UTF_8);
                 }
             }
-            if (!title.isEmpty() && !addTodo(title, dueDate)) {
+            if (!title.isBlank() && isValidCategory(category)
+                    && !addTodo(title, dueDate, category)) {
                 exchange.sendResponseHeaders(409, -1); // Todo に付けられる番号を使い切いました。
                 return;
             }
@@ -142,6 +178,7 @@ public class App {
                     // 編集したタイトルと締め切り日を取得する
                     String title = "";
                     String dueDate = null;
+                    String category = null;
 
                     for (String field : body.split("&")) {
                         if (field.startsWith("todo=")) {
@@ -151,11 +188,13 @@ public class App {
                             if (!date.isEmpty()) {
                                 dueDate = date;
                             }
+                        } else if (field.startsWith("category=")) {
+                            category = URLDecoder.decode(field.substring(9), StandardCharsets.UTF_8);
                         }
                     }
 
-                    if (!title.isBlank()) {
-                        editTodo(id, title, dueDate);
+                    if (!title.isBlank() && isValidCategory(category)) {
+                        editTodo(id, title, dueDate, category);
                     }
                 } catch (IllegalArgumentException e) {
                     // 正しくない入力は無視する
@@ -200,6 +239,7 @@ public class App {
                     + "</head><body><h1>私のToDoリスト</h1>";
             html += "<form method='post' action='/add'>"
                     + "<input name='todo'>"
+                    + categorySelect(null)
                     + "<input type='date' name='dueDate'>"
                     + "<button>追加</button>"
                     + "</form>";
@@ -237,8 +277,12 @@ public class App {
                     if (todo.isDone()) { // ★変更 完了している項目だけ、印を付けます。
                         mark = " ✔"; // ★変更 タイトルの後ろに付ける印です。
                     } // ★変更 印を付ける処理を終えます。
-                      // 編集対象かどうかを判定する
-                      // 締め切り日の表示内容を決める
+                      // カテゴリの表示内容を決める
+                    String categoryText = "未分類";
+
+                    if (todo.getCategory() != null) {
+                        categoryText = todo.getCategory();
+                    }
                     String dueDateText = "未設定";
 
                     if (todo.getDueDate() != null) {
@@ -253,12 +297,14 @@ public class App {
 
                         html += "<li><form method='post' action='/edit?id=" + todo.getId() + "'>"
                                 + "<input name='todo' value='" + escapeHtml(todo.getTitle()) + "' required>"
+                                + categorySelect(todo.getCategory())
                                 + "<input type='date' name='dueDate' value='" + escapeHtml(currentDueDate) + "'>"
                                 + "<button>保存</button>"
                                 + " <a href='/'>取消</a>"
                                 + "</form></li>";
                     } else {
-                        html += "<li>" + escapeHtml(todo.getTitle()) + mark
+                        html += "<li>【" + escapeHtml(categoryText) + "】"
+                                + escapeHtml(todo.getTitle()) + mark
                                 + "（締切：" + escapeHtml(dueDateText) + "）"
                                 + " <a href='/?edit=" + todo.getId() + "'>編集</a>"
                                 + " <a href='/done?id=" + todo.getId() + "'>完了</a>"
@@ -383,7 +429,8 @@ public class App {
         List<Todo> todos = new ArrayList<>();
         try (Connection connection = connect();
                 Statement statement = connection.createStatement();
-                ResultSet rows = statement.executeQuery("SELECT id, title, done, due_date, category FROM todos ORDER BY id")) {
+                ResultSet rows = statement
+                        .executeQuery("SELECT id, title, done, due_date, category FROM todos ORDER BY id")) {
             while (rows.next()) {
                 Todo todo = new Todo(rows.getInt("id"), rows.getString("title"));
                 todo.setDone(rows.getBoolean("done"));
@@ -395,30 +442,32 @@ public class App {
         return todos;
     }
 
-    private static boolean addTodo(String title, String dueDate) throws SQLException {
+    private static boolean addTodo(String title, String dueDate, String category) throws SQLException {
         try (Connection connection = connect();
                 PreparedStatement statement = connection.prepareStatement("""
-                        INSERT INTO todos (title, due_date)
-                        SELECT ?, ? WHERE COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'todos'), 0) < ?
+                        INSERT INTO todos (title, due_date, category)
+                        SELECT ?, ?, ? WHERE COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'todos'), 0) < ?
                         """)) {
             statement.setString(1, title);
             statement.setString(2, dueDate);
-            statement.setInt(3, Integer.MAX_VALUE);
+            statement.setString(3, category);
+            statement.setInt(4, Integer.MAX_VALUE);
             return statement.executeUpdate() == 1;
         }
     }
 
-    // Todoのタイトルと締め切り日を更新する
-    private static void editTodo(int id, String title, String dueDate) throws SQLException {
-        try (Connection connection = connect();
-                PreparedStatement statement = connection.prepareStatement(
-                        "UPDATE todos SET title = ?, due_date = ? WHERE id = ?")) {
-            statement.setString(1, title);
-            statement.setString(2, dueDate);
-            statement.setInt(3, id);
-            statement.executeUpdate();
-        }
+    // Todoのタイトル・締め切り日・カテゴリを更新する
+private static void editTodo(int id, String title, String dueDate, String category) throws SQLException {
+    try (Connection connection = connect();
+            PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE todos SET title = ?, due_date = ?, category = ? WHERE id = ?")) {
+        statement.setString(1, title);
+        statement.setString(2, dueDate);
+        statement.setString(3, category);
+        statement.setInt(4, id);
+        statement.executeUpdate();
     }
+}
 
     private static void updateTodo(String sql, int id) throws SQLException {
         try (Connection connection = connect(); PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -464,7 +513,7 @@ public class App {
         }
 
         // 締め切り日を書き換える
-            void setDueDate(String dueDate) {
+        void setDueDate(String dueDate) {
             this.dueDate = dueDate;
         }
 
