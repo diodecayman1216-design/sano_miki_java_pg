@@ -139,10 +139,23 @@ public class App {
             if (query != null && query.startsWith("id=") && body.startsWith("todo=")) {
                 try {
                     int id = Integer.parseInt(query.substring(3));
-                    String title = URLDecoder.decode(body.substring(5), StandardCharsets.UTF_8);
+                    // 編集したタイトルと締め切り日を取得する
+                    String title = "";
+                    String dueDate = null;
+
+                    for (String field : body.split("&")) {
+                        if (field.startsWith("todo=")) {
+                            title = URLDecoder.decode(field.substring(5), StandardCharsets.UTF_8);
+                        } else if (field.startsWith("dueDate=")) {
+                            String date = URLDecoder.decode(field.substring(8), StandardCharsets.UTF_8);
+                            if (!date.isEmpty()) {
+                                dueDate = date;
+                            }
+                        }
+                    }
 
                     if (!title.isBlank()) {
-                        editTodo(id, title);
+                        editTodo(id, title, dueDate);
                     }
                 } catch (IllegalArgumentException e) {
                     // 正しくない入力は無視する
@@ -232,8 +245,15 @@ public class App {
                         dueDateText = todo.getDueDate().replace("-", "/");
                     }
                     if (todo.getId() == editId) {
+                        String currentDueDate = "";
+
+                        if (todo.getDueDate() != null) {
+                            currentDueDate = todo.getDueDate();
+                        }
+
                         html += "<li><form method='post' action='/edit?id=" + todo.getId() + "'>"
                                 + "<input name='todo' value='" + escapeHtml(todo.getTitle()) + "' required>"
+                                + "<input type='date' name='dueDate' value='" + escapeHtml(currentDueDate) + "'>"
                                 + "<button>保存</button>"
                                 + " <a href='/'>取消</a>"
                                 + "</form></li>";
@@ -372,16 +392,17 @@ public class App {
         }
     }
 
-    // Todoのタイトルを更新する
-    private static void editTodo(int id, String title) throws SQLException {
-        try (Connection connection = connect();
-                PreparedStatement statement = connection.prepareStatement(
-                        "UPDATE todos SET title = ? WHERE id = ?")) {
-            statement.setString(1, title);
-            statement.setInt(2, id);
-            statement.executeUpdate();
-        }
+    // Todoのタイトルと締め切り日を更新する
+private static void editTodo(int id, String title, String dueDate) throws SQLException {
+    try (Connection connection = connect();
+            PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE todos SET title = ?, due_date = ? WHERE id = ?")) {
+        statement.setString(1, title);
+        statement.setString(2, dueDate);
+        statement.setInt(3, id);
+        statement.executeUpdate();
     }
+}
 
     private static void updateTodo(String sql, int id) throws SQLException {
         try (Connection connection = connect(); PreparedStatement statement = connection.prepareStatement(sql)) {
