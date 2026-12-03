@@ -383,11 +383,12 @@ public class App {
         List<Todo> todos = new ArrayList<>();
         try (Connection connection = connect();
                 Statement statement = connection.createStatement();
-                ResultSet rows = statement.executeQuery("SELECT id, title, done, due_date FROM todos ORDER BY id")) {
+                ResultSet rows = statement.executeQuery("SELECT id, title, done, due_date, category FROM todos ORDER BY id")) {
             while (rows.next()) {
                 Todo todo = new Todo(rows.getInt("id"), rows.getString("title"));
                 todo.setDone(rows.getBoolean("done"));
                 todo.setDueDate(rows.getString("due_date")); // 締め切り日を読み込みます。
+                todo.setCategory(rows.getString("category")); // カテゴリを読み込みます。
                 todos.add(todo);
             }
         }
@@ -431,12 +432,14 @@ public class App {
         private final String title; // ★変更 やることの内容です。作ったあとで変えません。
         private boolean done; // ★変更 終わったかどうかを覚えます。
         private String dueDate; // 締め切り日を覚えます。
+        private String category; // カテゴリを覚えます。
 
         Todo(int id, String title) { // ★変更 new で作るときに、番号とタイトルを受け取ります。
             this.id = id; // ★変更 受け取った番号を、この Todo の番号にします。
             this.title = title; // ★変更 受け取ったタイトルを、この Todo のタイトルにします。
             this.done = false; // ★変更 作った時点では未完了にします。
             this.dueDate = null; // 最初は締め切り日を未設定にします。
+            this.category = null; // 最初は未分類にします。
         } // ★変更 最初の設定を終えます。
 
         int getId() { // ★変更 番号を読み出します。
@@ -461,8 +464,18 @@ public class App {
         }
 
         // 締め切り日を書き換える
-        void setDueDate(String dueDate) {
+            void setDueDate(String dueDate) {
             this.dueDate = dueDate;
         }
-    } // ★変更 Todo の終わりです。
+
+        // カテゴリを読み出す
+        String getCategory() {
+            return category;
+        }
+
+        // カテゴリを書き換える
+        void setCategory(String category) {
+            this.category = category;
+        }
+    } // Todo の終わりです。
 } // App の終わりです。
