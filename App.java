@@ -117,27 +117,27 @@ public class App {
             }
             redirectToList(exchange);
             return;
-            
-            } else if (path.equals("/edit") && method.equals("POST")) {
-    // 編集対象のIDと新しいタイトルを取得する
-    String query = exchange.getRequestURI().getQuery();
-    String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 
-    if (query != null && query.startsWith("id=") && body.startsWith("todo=")) {
-        try {
-            int id = Integer.parseInt(query.substring(3));
-            String title = URLDecoder.decode(body.substring(5), StandardCharsets.UTF_8);
+        } else if (path.equals("/edit") && method.equals("POST")) {
+            // 編集対象のIDと新しいタイトルを取得する
+            String query = exchange.getRequestURI().getQuery();
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 
-            if (!title.isBlank()) {
-                editTodo(id, title);
+            if (query != null && query.startsWith("id=") && body.startsWith("todo=")) {
+                try {
+                    int id = Integer.parseInt(query.substring(3));
+                    String title = URLDecoder.decode(body.substring(5), StandardCharsets.UTF_8);
+
+                    if (!title.isBlank()) {
+                        editTodo(id, title);
+                    }
+                } catch (IllegalArgumentException e) {
+                    // 正しくない入力は無視する
+                }
             }
-        } catch (IllegalArgumentException e) {
-            // 正しくない入力は無視する
-        }
-    }
 
-    redirectToList(exchange);
-    return;
+            redirectToList(exchange);
+            return;
         } else if ((path.equals("/done") || path.equals("/delete")) && method.equals("GET")) {
             String query = exchange.getRequestURI().getQuery();
             if (query != null && query.startsWith("id=") && query.length() > 3) {
@@ -262,6 +262,21 @@ public class App {
                             )
                             """);
                     importCsv(connection);
+                }
+                // 締め切り日の項目が存在するか確認する
+                boolean hasDueDate = false;
+
+                try (ResultSet columns = statement.executeQuery("PRAGMA table_info(todos)")) {
+                    while (columns.next()) {
+                        if (columns.getString("name").equals("due_date")) {
+                            hasDueDate = true;
+                        }
+                    }
+                }
+
+                // 締め切り日の項目がなければ追加する
+                if (!hasDueDate) {
+                    statement.executeUpdate("ALTER TABLE todos ADD COLUMN due_date TEXT");
                 }
                 connection.commit();
             } catch (SQLException | IOException e) {
