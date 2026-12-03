@@ -23,9 +23,62 @@ public class App {
         initializeDatabase();
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
         server.createContext("/", App::handleRequest);
+        server.createContext("/api/todos", App::handleTodosApi); // main の server.start() の前で、一覧 API を登録します。
         server.start();
         System.out.println("サーバー起動: http://localhost:8080 （止めるときは Ctrl+C）");
     }
+
+    private static void handleTodosApi(HttpExchange exchange) throws IOException { // Todo 一覧のリクエストを処理します。
+        try (exchange) { // 処理が終わったら通信を閉じます。
+            if (!"/api/todos".equals(exchange.getRequestURI().getPath())) { // 同じ接頭辞で始まる別のパスを判定します。
+                exchange.sendResponseHeaders(404, -1); // 一覧 API のパスと一致しない場合は 404 を返します。
+                return; // ここで処理を終えます。
+            } // パスの確認を終えます。
+            if (!"GET".equals(exchange.getRequestMethod())) { // GET 以外のメソッドを判定します。
+                exchange.getResponseHeaders().set("Allow", "GET"); // 利用できるメソッドを伝えます。
+                exchange.sendResponseHeaders(405, -1); // GET 以外には 405 を返します。
+                return; // ここで処理を終えます。
+            } // メソッドの確認を終えます。
+            List<Todo> todos; // データベースから読み込んだ一覧を保持します。
+            try { // 一覧の読み込みに失敗した場合に備えます。
+                todos = readTodos(); // 画面と同じ処理で全 Todo を読み込みます。
+            } catch (SQLException e) { // データベースのエラーを処理します。
+                System.err.println("Todo の読み込みに失敗しました: " + e.getMessage()); // サーバーのログに詳細を残します。
+                exchange.sendResponseHeaders(500, -1); // 読み込みに失敗したら 500 を返します。
+                return; // ここで処理を終えます。
+            } // 読み込み時のエラー処理を終えます。
+            java.util.StringJoiner json = new java.util.StringJoiner(",", "[", "]"); // 要素をカンマで区切り、0 件なら空配列にします。
+            for (Todo todo : todos) { // Todo を一覧の順に処理します。
+                json.add("{\"title\":\"" + escapeJson(todo.getTitle()) + "\",\"done\":" + todo.isDone() + "}"); // タイトルと真偽値を JSON に追加します。
+            } // 全 Todo の追加を終えます。
+            byte[] body = json.toString().getBytes(StandardCharsets.UTF_8); // JSON を UTF-8 のバイト列に変換します。
+            exchange.getResponseHeaders().set("Content-Type", "application/json"); // JSON のメディアタイプを指定します。
+            exchange.sendResponseHeaders(200, body.length); // 成功のステータスと本文のバイト数を送ります。
+            exchange.getResponseBody().write(body); // JSON の本文を送ります。
+        } // 通信を閉じます。
+    } // 一覧 API の処理を終えます。
+
+    private static String escapeJson(String value) { // JSON の文字列に埋め込める形に変換します。
+        StringBuilder escaped = new StringBuilder(); // 変換後の文字を順にためます。
+        for (int i = 0; i < value.length(); i++) { // タイトルの文字を順に調べます。
+            char c = value.charAt(i); // 現在の文字を取り出します。
+            switch (c) { // JSON で特別な扱いが必要な文字を判定します。
+                case '"' -> escaped.append("\\\""); // 二重引用符をエスケープします。
+                case '\\' -> escaped.append("\\\\"); // バックスラッシュをエスケープします。
+                case '\n' -> escaped.append("\\n"); // 改行をエスケープします。
+                case '\r' -> escaped.append("\\r"); // 復帰をエスケープします。
+                case '\t' -> escaped.append("\\t"); // タブをエスケープします。
+                default -> { // それ以外の文字を処理します。
+                    if (c < 0x20) { // 残りの制御文字を判定します。
+                        escaped.append(String.format("\\u%04x", (int) c)); // 制御文字を Unicode エスケープに変換します。
+                    } else { // 通常の文字を処理します。
+                        escaped.append(c); // 元の文字をそのまま追加します。
+                    } // 制御文字の判定を終えます。
+                } // それ以外の文字の処理を終えます。
+            } // 現在の文字の変換を終えます。
+        } // すべての文字の変換を終えます。
+        return escaped.toString(); // 変換した文字列を返します。
+    } // エスケープ処理を終えます。
 
     private static void handleRequest(HttpExchange exchange) throws IOException {
         try (exchange) {
