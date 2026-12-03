@@ -110,8 +110,21 @@ public class App {
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
         if (path.equals("/add") && method.equals("POST")) {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            String title = URLDecoder.decode(body.substring(5), StandardCharsets.UTF_8);
-            if (!title.isEmpty() && !addTodo(title)) {
+            // タイトルと締め切り日を別々に取得する
+            String title = "";
+            String dueDate = null;
+
+            for (String field : body.split("&")) {
+                if (field.startsWith("todo=")) {
+                    title = URLDecoder.decode(field.substring(5), StandardCharsets.UTF_8);
+                } else if (field.startsWith("dueDate=")) {
+                    String date = URLDecoder.decode(field.substring(8), StandardCharsets.UTF_8);
+                    if (!date.isEmpty()) {
+                        dueDate = date;
+                    }
+                }
+            }
+            if (!title.isEmpty() && !addTodo(title, dueDate)) {
                 exchange.sendResponseHeaders(409, -1); // Todo に付けられる番号を使い切いました。
                 return;
             }
@@ -172,7 +185,11 @@ public class App {
                     + "<style>body { max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; }"
                     + "h1 { font-size: 1.5rem; }</style>"
                     + "</head><body><h1>私のToDoリスト</h1>";
-            html += "<form method='post' action='/add'><input name='todo'><button>追加</button></form>"; // 入力欄と追加ボタンを作ります。
+            html += "<form method='post' action='/add'>"
+                    + "<input name='todo'>"
+                    + "<input type='date' name='dueDate'>"
+                    + "<button>追加</button>"
+                    + "</form>";
             List<Todo> todos = readTodos();
             // Todoの件数を計算する
             int totalCount = todos.size();
@@ -208,6 +225,12 @@ public class App {
                         mark = " ✔"; // ★変更 タイトルの後ろに付ける印です。
                     } // ★変更 印を付ける処理を終えます。
                       // 編集対象かどうかを判定する
+                      // 締め切り日の表示内容を決める
+                    String dueDateText = "未設定";
+
+                    if (todo.getDueDate() != null) {
+                        dueDateText = todo.getDueDate().replace("-", "/");
+                    }
                     if (todo.getId() == editId) {
                         html += "<li><form method='post' action='/edit?id=" + todo.getId() + "'>"
                                 + "<input name='todo' value='" + escapeHtml(todo.getTitle()) + "' required>"
@@ -216,6 +239,7 @@ public class App {
                                 + "</form></li>";
                     } else {
                         html += "<li>" + escapeHtml(todo.getTitle()) + mark
+                                + "（締切：" + escapeHtml(dueDateText) + "）"
                                 + " <a href='/?edit=" + todo.getId() + "'>編集</a>"
                                 + " <a href='/done?id=" + todo.getId() + "'>完了</a>"
                                 + " <a href='/delete?id=" + todo.getId() + "'>削除</a></li>";
@@ -335,15 +359,15 @@ public class App {
         return todos;
     }
 
-    private static boolean addTodo(String title) throws SQLException {
-        // SQLite の採番履歴を調べ、Todo の番号が Java の int に収まる場合だけ登録します。
+    private static boolean addTodo(String title, String dueDate) throws SQLException {
         try (Connection connection = connect();
                 PreparedStatement statement = connection.prepareStatement("""
-                        INSERT INTO todos (title)
-                        SELECT ? WHERE COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'todos'), 0) < ?
+                        INSERT INTO todos (title, due_date)
+                        SELECT ?, ? WHERE COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'todos'), 0) < ?
                         """)) {
             statement.setString(1, title);
-            statement.setInt(2, Integer.MAX_VALUE);
+            statement.setString(2, dueDate);
+            statement.setInt(3, Integer.MAX_VALUE);
             return statement.executeUpdate() == 1;
         }
     }
@@ -391,18 +415,18 @@ public class App {
             return done; // ★変更 完了状態を返します。
         } // ★変更
 
-void setDone(boolean done) {
-    this.done = done;
-}
+        void setDone(boolean done) {
+            this.done = done;
+        }
 
-// 締め切り日を読み出す
-String getDueDate() {
-    return dueDate;
-}
+        // 締め切り日を読み出す
+        String getDueDate() {
+            return dueDate;
+        }
 
-// 締め切り日を書き換える
-void setDueDate(String dueDate) {
-    this.dueDate = dueDate;
-}
+        // 締め切り日を書き換える
+        void setDueDate(String dueDate) {
+            this.dueDate = dueDate;
+        }
     } // ★変更 Todo の終わりです。
 } // App の終わりです。
