@@ -1,0 +1,6 @@
+*.db
+.env
+*.class
+out/
+todos.csv
+.DS_Store
