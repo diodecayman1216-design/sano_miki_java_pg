@@ -243,7 +243,59 @@ public class App {
                     + "<input type='date' name='dueDate'>"
                     + "<button>追加</button>"
                     + "</form>";
+            // URLから絞り込み条件を受け取る
+            String filterQuery = exchange.getRequestURI().getQuery();
+            String filterCategory = "";
+
+            if (filterQuery != null && filterQuery.startsWith("filter=")) {
+                filterCategory = filterQuery.substring(7);
+            }
+            // カテゴリ絞り込み用のフォーム
+            html += "<form method='get' action='/'>"
+                    + "<label>カテゴリで絞り込む：</label>"
+                    + "<select name='filter'>"
+                    + "<option value=''>すべて</option>";
+
+            String[] filterCategories = {
+                    "買い物", "勉強", "家事", "仕事",
+                    "予定", "その他", "急ぎ", "趣味", "未分類"
+            };
+
+            for (String category : filterCategories) {
+                String selected = "";
+
+                if (category.equals(filterCategory)) {
+                    selected = " selected";
+                }
+
+                html += "<option value='" + category + "'"
+                        + selected + ">" + category + "</option>";
+            }
+
+            html += "</select>"
+                    + "<button type='submit'>絞り込む</button>"
+                    + "</form>";
             List<Todo> todos = readTodos();
+
+            // 選択されたカテゴリでTodoを絞り込む
+            if (!filterCategory.isEmpty()) {
+                List<Todo> filteredTodos = new ArrayList<>();
+
+                for (Todo todo : todos) {
+                    String category = todo.getCategory();
+
+                    if (category == null) {
+                        category = "未分類";
+                    }
+
+                    if (filterCategory.equals(category)) {
+                        filteredTodos.add(todo);
+                    }
+                }
+
+                todos = filteredTodos;
+            }
+
             // Todoの件数を計算する
             int totalCount = todos.size();
             int doneCount = 0;
@@ -457,17 +509,17 @@ public class App {
     }
 
     // Todoのタイトル・締め切り日・カテゴリを更新する
-private static void editTodo(int id, String title, String dueDate, String category) throws SQLException {
-    try (Connection connection = connect();
-            PreparedStatement statement = connection.prepareStatement(
-                    "UPDATE todos SET title = ?, due_date = ?, category = ? WHERE id = ?")) {
-        statement.setString(1, title);
-        statement.setString(2, dueDate);
-        statement.setString(3, category);
-        statement.setInt(4, id);
-        statement.executeUpdate();
+    private static void editTodo(int id, String title, String dueDate, String category) throws SQLException {
+        try (Connection connection = connect();
+                PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE todos SET title = ?, due_date = ?, category = ? WHERE id = ?")) {
+            statement.setString(1, title);
+            statement.setString(2, dueDate);
+            statement.setString(3, category);
+            statement.setInt(4, id);
+            statement.executeUpdate();
+        }
     }
-}
 
     private static void updateTodo(String sql, int id) throws SQLException {
         try (Connection connection = connect(); PreparedStatement statement = connection.prepareStatement(sql)) {
