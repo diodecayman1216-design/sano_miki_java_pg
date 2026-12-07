@@ -263,8 +263,8 @@ public class App {
                     + "}"
                     + "* { box-sizing: border-box; }"
                     + "body {"
-                    + "  max-width: 900px;"
-                    + "  margin: 40px auto;"
+                    + "  max-width: 950px;"
+                    + "  width: 90%;" + "  margin: 40px auto;"
                     + "  padding: 0 24px;"
                     + "  background: #FFFFFF;"
                     + "  color: var(--text);"
@@ -359,6 +359,27 @@ public class App {
                     + "form[method='get'] button {"
                     + "  margin: 3px;"
                     + "}"
+                    + "/* 2カラムレイアウト */"
+                    + ".layout {"
+                    + "  display: grid;"
+                    + "  grid-template-columns: 260px minmax(0, 1fr);"
+                    + "  gap: 28px;" + "  align-items: start;"
+                    + "}"
+                    + ".sidebar {"
+                    + "  padding-right: 20px;"
+                    + "  border-right: 1px solid var(--border);"
+                    + "}"
+                    + ".main-content { min-width: 0; }"
+                    + ".main-content form[action^='/add'] {"
+                    + "  margin-top: 0;"
+                    + "}"
+                    + "@media (max-width: 800px) {"
+                    + "  .layout { grid-template-columns: 1fr; }"
+                    + "  .sidebar {"
+                    + "    border-right: none;"
+                    + "    padding-right: 0;"
+                    + "  }"
+                    + "}"
                     + "</style>"
                     + "</head><body><h1><a href='/' style='color:inherit;text-decoration:none;'>🍀 私のToDoリスト</a></h1>";
             String filterQuery = exchange.getRequestURI().getRawQuery();
@@ -398,7 +419,14 @@ public class App {
                     + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8)
                     + "&view="
                     + java.net.URLEncoder.encode(viewMode, StandardCharsets.UTF_8);
+            html += "<div class='layout'>";
+
+            html += "<aside class='sidebar'>";
+            html += "<!-- SUMMARY -->";
             html += deadlineNotice(todos, listQuery, noticeEditId);
+            html += "</aside>";
+
+            html += "<main class='main-content'>";
             html += "<form method='post' action='/add?"
                     + escapeHtml(listQuery) + "'>"
                     + categorySelect(null)
@@ -529,20 +557,16 @@ public class App {
             if (totalCount > 0) {
                 progress = (int) Math.round((double) doneCount / totalCount * 100);
             }
-            // Todoの件数を画面に表示する
-            html += "<p>全件：" + totalCount + "件　";
-            html += "未完了：" + undoneCount + "件　";
-            html += "完了：" + doneCount + "件</p>";
-            // 達成率と進捗バーを表示する
-            html += "<p>達成率：" + progress + "%</p>";
-            html += "<progress value='" + progress + "' max='100'></progress>";
-            // 完了済みTodoの一括削除ボタン
-            html += "<form method='post' action='/deleteCompleted?"
-                    + escapeHtml(listQuery) + "'"
-                    + " onsubmit=\"return confirm('表示条件に関係なく、すべての完了済みTodoを削除しますか？');\">"
-                    + "<button type='submit'"
-                    + (allDoneCount == 0 ? " disabled" : "")
-                    + ">完了済みを一括削除（" + allDoneCount + "件）</button>" + "</form>";
+            // 件数・達成率・進捗バーを左側に表示する
+            String summaryHtml = "<div class='summary-box'>"
+                    + "<p>達成率：" + progress + "%</p>"
+                    + "<progress value='" + progress + "' max='100'></progress>"
+                    + "<p>全件：" + totalCount + "件　"
+                    + "未完了：" + undoneCount + "件　"
+                    + "完了：" + doneCount + "件</p>"
+                    + "</div>";
+
+            html = html.replace("<!-- SUMMARY -->", summaryHtml);
             List<List<Todo>> displayGroups = new ArrayList<>();
 
             if (viewMode.equals("group")) {
@@ -632,6 +656,16 @@ public class App {
                     html += "</details>";
                 }
             }
+
+            // 完了済みTodoの一括削除ボタン
+            html += "<form method='post' action='/deleteCompleted?"
+                    + escapeHtml(listQuery) + "'"
+                    + " onsubmit=\"return confirm('表示条件に関係なく、すべての完了済みTodoを削除しますか？');\">"
+                    + "<button type='submit'"
+                    + (allDoneCount == 0 ? " disabled" : "")
+                    + ">完了済みを一括削除（" + allDoneCount + "件）</button>" + "</form>";
+            html += "</main>";
+            html += "</div>";
 
             message = html + "</body></html>";
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8"); // HTML の返事で、文字の読み取り方は UTF-8
