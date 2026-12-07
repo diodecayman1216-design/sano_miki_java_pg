@@ -380,6 +380,47 @@ public class App {
                     + "    padding-right: 0;"
                     + "  }"
                     + "}"
+                    + "/* Todo一覧 */"
+                    + ".todo-list {"
+                    + "  list-style: none;"
+                    + "  padding: 0;"
+                    + "  margin: 0;"
+                    + "}"
+                    + ".todo-list li {"
+                    + "  padding: 12px 0;"
+                    + "  border-bottom: 1px solid var(--border);"
+                    + "  overflow-wrap: anywhere;"
+                    + "}"
+                    + ".todo-list li:last-child {"
+                    + "  border-bottom: none;"
+                    + "}"
+                    + ".category-label {"
+                    + "  display: inline-block;"
+                    + "  background: var(--light-green);"
+                    + "  border-radius: 4px;"
+                    + "  padding: 2px 8px;"
+                    + "  margin-right: 8px;"
+                    + "  font-size: 12px;"
+                    + "  color: #527D32;"
+                    + "}"
+                    + ".due-date {"
+                    + "  font-size: 12px;"
+                    + "  color: var(--muted);"
+                    + "}"
+                    + ".completed-title {"
+                    + "  text-decoration: line-through;"
+                    + "  color: var(--muted);"
+                    + "}"
+                    + ".completed-group {"
+                    + "  background: var(--light-green);"
+                    + "  border-radius: 8px;"
+                    + "  padding: 12px 16px;"
+                    + "  margin: 20px 0;"
+                    + "}"
+                    + ".completed-group summary {"
+                    + "  cursor: pointer;"
+                    + "  font-weight: bold;"
+                    + "}"
                     + "</style>"
                     + "</head><body><h1><a href='/' style='color:inherit;text-decoration:none;'>🍀 私のToDoリスト</a></h1>";
             String filterQuery = exchange.getRequestURI().getRawQuery();
@@ -602,8 +643,7 @@ public class App {
                 if (group.isEmpty()) {
                     html += "<p>該当するTodoはありません</p>";
                 } else {
-                    html += "<ul>";
-
+                    html += "<ul class='todo-list'>";
                     for (Todo todo : group) {
                         String mark = ""; // ★変更 印は最初は空にしておきます。
                         if (todo.isDone()) { // ★変更 完了している項目だけ、印を付けます。
@@ -637,9 +677,13 @@ public class App {
                                     + "<button>保存</button>"
                                     + " <a href='/?" + escapeHtml(listQuery) + "'>取消</a>" + "</form></li>";
                         } else {
-                            html += "<li>【" + escapeHtml(categoryText) + "】"
-                                    + escapeHtml(todo.getTitle()) + mark
-                                    + "（締切：" + escapeHtml(dueDateText) + "）"
+                            String titleClass = todo.isDone() ? "completed-title" : "todo-title";
+
+                            html += "<li>"
+                                    + "<span class='category-label'>" + escapeHtml(categoryText) + "</span>"
+                                    + "<span class='" + titleClass + "'>" + escapeHtml(todo.getTitle()) + mark
+                                    + "</span>"
+                                    + " <span class='due-date'>（締切：" + escapeHtml(dueDateText) + "）</span>"
                                     + " <a href='/?edit=" + todo.getId()
                                     + "&amp;" + escapeHtml(listQuery).replace("&amp;amp;", "&amp;") + "'>編集</a>"
                                     + " <a href='/done?id=" + todo.getId()
@@ -768,15 +812,13 @@ public class App {
 
         if (overdueCount > 0) {
             html += "<section class='notice overdue'>"
-                    + "<h2>締切超過（" + overdueCount + "件）</h2>"
-                    + "<ul>" + overdueHtml + "</ul>"
+                    + "<h2>🐞 締切超過（" + overdueCount + "件）</h2>" + "<ul>" + overdueHtml + "</ul>"
                     + "</section>";
         }
 
         if (upcomingCount > 0) {
             html += "<section class='notice upcoming'>"
-                    + "<h2>締切間近（" + upcomingCount + "件）</h2>"
-                    + "<ul>" + upcomingHtml + "</ul>"
+                    + "<h2>🐝 締切間近（" + upcomingCount + "件）</h2>" + "<ul>" + upcomingHtml + "</ul>"
                     + "</section>";
         }
 
