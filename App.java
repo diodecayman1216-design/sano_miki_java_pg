@@ -280,30 +280,40 @@ public class App {
                     + "<input name='todo' placeholder='Todoを入力' required>"
                     + "<input type='date' name='dueDate'>"
                     + "<button>追加</button>"
-                    + "</form>"; // カテゴリ絞り込み用のフォーム
-            html += "<form method='get' action='/'>" + "<label>カテゴリで絞り込む：</label>"
-                    + "<select name='filter'>"
-                    + "<option value=''>すべて</option>";
+                    + "</form>";
+            // カテゴリ絞り込み用のフォーム
+            html += "<div class='category-filter'>"
+                    + "<p>カテゴリで絞り込む</p>";
 
             String[] filterCategories = {
-                    "買い物", "勉強", "家事", "仕事",
+                    "", "買い物", "勉強", "家事", "仕事",
                     "予定", "その他", "急ぎ", "趣味", "未分類"
             };
 
             for (String category : filterCategories) {
-                String selected = "";
+                String categoryLabel = category.isEmpty() ? "すべて" : category;
 
-                if (category.equals(filterCategory)) {
-                    selected = " selected";
-                }
+                String active = category.equals(filterCategory)
+                        ? " active"
+                        : "";
 
-                html += "<option value='" + category + "'"
-                        + selected + ">" + category + "</option>";
+                String categoryQuery = "filter="
+                        + java.net.URLEncoder.encode(category, StandardCharsets.UTF_8)
+                        + "&status=" + java.net.URLEncoder.encode(filterStatus, StandardCharsets.UTF_8)
+                        + "&sort=" + java.net.URLEncoder.encode(sortOrder, StandardCharsets.UTF_8)
+                        + "&keyword=" + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8);
+
+                html += "<a class='category-button" + active
+                        + "' href='/?" + escapeHtml(categoryQuery) + "'>"
+                        + escapeHtml(categoryLabel) + "</a> ";
             }
 
-            html += "</select>"
-                    + "<label>完了状態：</label>"
-                    + "<select name='status'>"
+            html += "</div>";
+
+            html += "<form method='get' action='/'>"
+                    + "<input type='hidden' name='filter' value='"
+                    + escapeHtml(filterCategory) + "'>"
+                    + "<label>完了状態：</label>" + "<select name='status'>"
                     + "<option value='all'"
                     + (filterStatus.equals("all") ? " selected" : "") + ">全部</option>"
                     + "<option value='undone'"
