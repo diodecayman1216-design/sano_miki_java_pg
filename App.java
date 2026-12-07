@@ -244,13 +244,20 @@ public class App {
                     + "<button>追加</button>"
                     + "</form>";
             // URLから絞り込み条件を受け取る
-            String filterQuery = exchange.getRequestURI().getQuery();
+            String filterQuery = exchange.getRequestURI().getRawQuery();
             String filterCategory = "";
+            String filterStatus = "all";
 
-            if (filterQuery != null && filterQuery.startsWith("filter=")) {
-                filterCategory = filterQuery.substring(7);
-            }
-            // カテゴリ絞り込み用のフォーム
+            if (filterQuery != null) {
+                for (String field : filterQuery.split("&")) {
+                    if (field.startsWith("filter=")) {
+                        filterCategory = URLDecoder.decode(
+                                field.substring(7), StandardCharsets.UTF_8);
+                    } else if (field.startsWith("status=")) {
+                        filterStatus = field.substring(7);
+                    }
+                }
+            } // カテゴリ絞り込み用のフォーム
             html += "<form method='get' action='/'>"
                     + "<label>カテゴリで絞り込む：</label>"
                     + "<select name='filter'>"
@@ -273,6 +280,14 @@ public class App {
             }
 
             html += "</select>"
+                    + "<label>完了状態：</label>"
+                    + "<select name='status'>"
+                    + "<option value='all'"
+                    + (filterStatus.equals("all") ? " selected" : "") + ">全部</option>"
+                    + "<option value='undone'"
+                    + (filterStatus.equals("undone") ? " selected" : "") + ">未完了</option>"
+                    + "<option value='done'"
+                    + (filterStatus.equals("done") ? " selected" : "") + ">完了</option>" + "</select>"
                     + "<button type='submit'>絞り込む</button>"
                     + "</form>";
             List<Todo> todos = readTodos();
@@ -294,6 +309,13 @@ public class App {
                 }
 
                 todos = filteredTodos;
+            }
+
+            // 完了状態でTodoを絞り込む
+            if (filterStatus.equals("undone")) {
+                todos.removeIf(todo -> todo.isDone());
+            } else if (filterStatus.equals("done")) {
+                todos.removeIf(todo -> !todo.isDone());
             }
 
             // Todoの件数を計算する
