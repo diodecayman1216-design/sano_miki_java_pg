@@ -340,9 +340,9 @@ public class App {
                     + ".view-switch {"
                     + "  display: flex;"
                     + "  gap: 6px;"
-                    + "  margin-bottom: 12px;"
-                    + "}"
-                    + ".view-switch .active {"
+                    + "  margin-top: 12px;"
+                    + "  margin-bottom: 8px;"
+                    + "}" + ".view-switch .active {"
                     + "  background: var(--light-green);"
                     + "  border-color: var(--green);"
                     + "  font-weight: bold;"
@@ -550,6 +550,51 @@ public class App {
                     + "  vertical-align: middle;"
                     + "  cursor: pointer;"
                     + "}"
+                    + ".notice-days {"
+                    + "  display: block;"
+                    + "  font-size: 14px;"
+                    + "  margin-bottom: 2px;"
+                    + "}"
+                    + ".notice-bottom { justify-content: flex-end; }"
+                    + "/* 完了済みブロック内のカテゴリラベル */"
++ ".completed-group .category-label {"
++ "  background: #FFFFFF;"
++ "  border: 1px solid #C5D8B4;"
++ "}"
++ "/* 操作リンクのボタン装飾 */"
++ ".todo-list a, .notice a, form a {"
++ "  display: inline-block;"
++ "  padding: 3px 10px;"
++ "  border: 1px solid var(--border);"
++ "  border-radius: 6px;"
++ "  background: #FFFFFF;"
++ "  color: var(--muted);"
++ "  font-size: 12px;"
++ "  text-decoration: none;"
++ "  white-space: nowrap;"
++ "  cursor: pointer;"
++ "}"
++ ".todo-list a:hover, .notice a:hover, form a:hover {"
++ "  background: var(--light-green);"
++ "  border-color: var(--green);"
++ "}"
++ "/* 編集ボタン */"
++ "a[href^='/?edit='], a[href^='/?noticeEdit='] {"
++ "  border-color: var(--green);"
++ "  color: #527D32;"
++ "}"
++ "/* お知らせの完了ボタン */"
++ ".notice a[href^='/done?'] {"
++ "  background: var(--green);"
++ "  border-color: var(--green);"
++ "  color: var(--text);"
++ "}"
++ "/* リセットボタン */"
++ "form[method='get'] a {"
++ "  font-size: 13px;"
++ "  padding: 8px 12px;"
++ "  margin: 3px;"
++ "}"
                     + "</style>"
                     + "</head><body><h1><a href='/' style='color:inherit;text-decoration:none;'>🍀 私のToDoリスト</a></h1>";
             String filterQuery = exchange.getRequestURI().getRawQuery();
@@ -636,12 +681,7 @@ public class App {
             html += "<form method='get' action='/'>"
                     + "<input type='hidden' name='filter' value='"
                     + escapeHtml(filterCategory) + "'>"
-                    + "<div class='view-switch'>"
-                    + "<button type='submit' name='view' value='list' class='"
-                    + (viewMode.equals("list") ? "active" : "") + "'>一覧表示</button>"
-                    + "<button type='submit' name='view' value='group' class='"
-                    + (viewMode.equals("group") ? "active" : "") + "'>グループ表示</button>"
-                    + "</div>" + "<label>並べ替え：</label>"
+                    + "<label>並べ替え：</label>"
                     + "<select name='sort'>"
                     + "<option value='old'"
                     + (sortOrder.equals("old") ? " selected" : "") + ">古い順</option>"
@@ -660,8 +700,14 @@ public class App {
                     + escapeHtml(keyword) + "'>"
                     + "<button type='submit' name='view' value='"
                     + escapeHtml(viewMode) + "'>適用</button>"
-                    + " <a href='/?view=" + escapeHtml(viewMode) + "'>リセット</a>" + "</form>";
-            // データベース全体の完了済みTodoの件数を数える
+                    + " <a href='/?view=" + escapeHtml(viewMode) + "'>リセット</a>"
+                    + "<div class='view-switch'>"
+                    + "<button type='submit' name='view' value='list' class='"
+                    + (viewMode.equals("list") ? "active" : "") + "'>一覧表示</button>"
+                    + "<button type='submit' name='view' value='group' class='"
+                    + (viewMode.equals("group") ? "active" : "") + "'>グループ表示</button>"
+                    + "</div>"
+                    + "</form>"; // データベース全体の完了済みTodoの件数を数える
             int allDoneCount = 0;
 
             for (Todo todo : todos) {
@@ -938,10 +984,10 @@ public class App {
                 overdueCount++;
 
                 overdueHtml += "<li>"
+                        + "<strong class='notice-days'>" + (-days) + "日超過</strong>"
                         + "<span class='notice-title'>" + title + "</span>"
                         + "<span class='notice-date'>" + date + "</span>"
                         + "<div class='notice-bottom'>"
-                        + "<strong>" + (-days) + "日超過</strong>"
                         + actions + "</div></li>";
             } else if (days <= 3) {
                 upcomingCount++;
@@ -951,10 +997,10 @@ public class App {
                                 : "あと" + days + "日";
 
                 upcomingHtml += "<li>"
+                        + "<strong class='notice-days'>" + remaining + "</strong>"
                         + "<span class='notice-title'>" + title + "</span>"
                         + "<span class='notice-date'>" + date + "</span>"
                         + "<div class='notice-bottom'>"
-                        + "<strong>" + remaining + "</strong>"
                         + actions + "</div></li>";
             }
         }
