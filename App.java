@@ -174,7 +174,7 @@ public class App {
 
             if (query != null && query.startsWith("id=") && body.startsWith("todo=")) {
                 try {
-                    int id = Integer.parseInt(query.substring(3));
+                    int id = Integer.parseInt(query.substring(3).split("&")[0]);
                     // 編集したタイトルと締め切り日を取得する
                     String title = "";
                     String dueDate = null;
@@ -207,7 +207,7 @@ public class App {
             String query = exchange.getRequestURI().getQuery();
             if (query != null && query.startsWith("id=") && query.length() > 3) {
                 try {
-                    int id = Integer.parseInt(query.substring(3));
+                    int id = Integer.parseInt(query.substring(3).split("&")[0]);
                     if (path.equals("/done")) {
                         updateTodo("UPDATE todos SET done = 1 WHERE id = ? AND done = 0", id);
                     } else {
@@ -226,7 +226,7 @@ public class App {
 
             if (query != null && query.startsWith("edit=")) {
                 try {
-                    editId = Integer.parseInt(query.substring(5));
+                    editId = Integer.parseInt(query.substring(5).split("&")[0]);
                 } catch (NumberFormatException e) {
                     editId = -1;
                 }
@@ -237,16 +237,11 @@ public class App {
                     + "<style>body { max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; }"
                     + "h1 { font-size: 1.5rem; }</style>"
                     + "</head><body><h1>私のToDoリスト</h1>";
-            html += "<form method='post' action='/add'>"
-                    + "<input name='todo'>"
-                    + categorySelect(null)
-                    + "<input type='date' name='dueDate'>"
-                    + "<button>追加</button>"
-                    + "</form>";
             // URLから絞り込み条件を受け取る
             String filterQuery = exchange.getRequestURI().getRawQuery();
             String filterCategory = "";
             String filterStatus = "all";
+            String sortOrder = "old";
 
             if (filterQuery != null) {
                 for (String field : filterQuery.split("&")) {
@@ -255,11 +250,28 @@ public class App {
                                 field.substring(7), StandardCharsets.UTF_8);
                     } else if (field.startsWith("status=")) {
                         filterStatus = field.substring(7);
+                    } else if (field.startsWith("sort=")) {
+                        sortOrder = field.substring(5);
                     }
                 }
-            } // カテゴリ絞り込み用のフォーム
-            html += "<form method='get' action='/'>"
-                    + "<label>カテゴリで絞り込む：</label>"
+            }
+
+            // 現在の表示条件をまとめる
+            String listQuery = "filter="
+                    + java.net.URLEncoder.encode(filterCategory, StandardCharsets.UTF_8)
+                    + "&status="
+                    + java.net.URLEncoder.encode(filterStatus, StandardCharsets.UTF_8)
+                    + "&sort="
+                    + java.net.URLEncoder.encode(sortOrder, StandardCharsets.UTF_8);
+
+            html += "<form method='post' action='/add?"
+                    + escapeHtml(listQuery) + "'>" + "<input name='todo'>"
+                    + categorySelect(null)
+                    + "<input type='date' name='dueDate'>"
+                    + "<button>追加</button>"
+                    + "</form>";
+            // カテゴリ絞り込み用のフォーム
+            html += "<form method='get' action='/'>" + "<label>カテゴリで絞り込む：</label>"
                     + "<select name='filter'>"
                     + "<option value=''>すべて</option>";
 
@@ -287,8 +299,21 @@ public class App {
                     + "<option value='undone'"
                     + (filterStatus.equals("undone") ? " selected" : "") + ">未完了</option>"
                     + "<option value='done'"
-                    + (filterStatus.equals("done") ? " selected" : "") + ">完了</option>" + "</select>"
-                    + "<button type='submit'>絞り込む</button>"
+                    + (filterStatus.equals("done") ? " selected" : "") + ">完了</option>"
+                    + "</select>"
+                    + "<label>並べ替え：</label>"
+                    + "<select name='sort'>"
+                    + "<option value='old'"
+                    + (sortOrder.equals("old") ? " selected" : "") + ">古い順</option>"
+                    + "<option value='new'"
+                    + (sortOrder.equals("new") ? " selected" : "") + ">新しい順</option>"
+                    + "<option value='name'"
+                    + (sortOrder.equals("name") ? " selected" : "") + ">名前順</option>"
+                    + "<option value='dueNear'"
+                    + (sortOrder.equals("dueNear") ? " selected" : "") + ">締切が近い順</option>"
+                    + "<option value='dueFar'"
+                    + (sortOrder.equals("dueFar") ? " selected" : "") + ">締切が遠い順</option>"
+                    + "</select>" + "<button type='submit'>適用</button>"
                     + "</form>";
             List<Todo> todos = readTodos();
 
@@ -319,6 +344,22 @@ public class App {
             }
 
             // Todoの件数を計算する
+            // Todoの並べ替え
+            if (sortOrder.equals("new")) {
+                todos.sort((a, b) -> Integer.compare(b.getId(), a.getId()));
+            } else if (sortOrder.equals("name")) {
+                todos.sort((a, b) -> a.getTitle().compareTo(b.getTitle()));
+            } else if (sortOrder.equals("dueNear")) {
+                todos.sort(java.util.Comparator.comparing(
+                        Todo::getDueDate,
+                        java.util.Comparator.nullsLast(
+                                java.util.Comparator.naturalOrder())));
+            } else if (sortOrder.equals("dueFar")) {
+                todos.sort(java.util.Comparator.comparing(
+                        Todo::getDueDate,
+                        java.util.Comparator.nullsLast(
+                                java.util.Comparator.reverseOrder())));
+            }
             int totalCount = todos.size();
             int doneCount = 0;
 
@@ -369,20 +410,23 @@ public class App {
                             currentDueDate = todo.getDueDate();
                         }
 
-                        html += "<li><form method='post' action='/edit?id=" + todo.getId() + "'>"
-                                + "<input name='todo' value='" + escapeHtml(todo.getTitle()) + "' required>"
+                        html += "<li><form method='post' action='/edit?id=" + todo.getId()
+                                + "&amp;" + escapeHtml(listQuery) + "'>" + "<input name='todo' value='"
+                                + escapeHtml(todo.getTitle()) + "' required>"
                                 + categorySelect(todo.getCategory())
                                 + "<input type='date' name='dueDate' value='" + escapeHtml(currentDueDate) + "'>"
                                 + "<button>保存</button>"
-                                + " <a href='/'>取消</a>"
-                                + "</form></li>";
+                                + " <a href='/?" + escapeHtml(listQuery) + "'>取消</a>" + "</form></li>";
                     } else {
                         html += "<li>【" + escapeHtml(categoryText) + "】"
                                 + escapeHtml(todo.getTitle()) + mark
                                 + "（締切：" + escapeHtml(dueDateText) + "）"
-                                + " <a href='/?edit=" + todo.getId() + "'>編集</a>"
-                                + " <a href='/done?id=" + todo.getId() + "'>完了</a>"
-                                + " <a href='/delete?id=" + todo.getId() + "'>削除</a></li>";
+                                + " <a href='/?edit=" + todo.getId()
+                                + "&amp;" + escapeHtml(listQuery).replace("&amp;amp;", "&amp;") + "'>編集</a>"
+                                + " <a href='/done?id=" + todo.getId()
+                                + "&amp;" + escapeHtml(listQuery) + "'>完了</a>"
+                                + " <a href='/delete?id=" + todo.getId()
+                                + "&amp;" + escapeHtml(listQuery) + "'>削除</a></li>";
                     }
                 } // すべての項目を追加したら、繰り返しを終えます。
                 html += "</ul>"; // 箇条書きを閉じます。
@@ -399,7 +443,26 @@ public class App {
     }
 
     private static void redirectToList(HttpExchange exchange) throws IOException {
-        exchange.getResponseHeaders().set("Location", "/");
+        String query = exchange.getRequestURI().getRawQuery();
+        List<String> conditions = new ArrayList<>();
+
+        if (query != null) {
+            for (String field : query.split("&")) {
+                if (field.startsWith("filter=")
+                        || field.startsWith("status=")
+                        || field.startsWith("sort=")) {
+                    conditions.add(field);
+                }
+            }
+        }
+
+        String location = "/";
+
+        if (!conditions.isEmpty()) {
+            location += "?" + String.join("&", conditions);
+        }
+
+        exchange.getResponseHeaders().set("Location", location);
         exchange.sendResponseHeaders(303, -1);
     }
 
