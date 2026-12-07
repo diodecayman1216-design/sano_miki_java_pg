@@ -248,6 +248,7 @@ public class App {
             String filterStatus = "all";
             String sortOrder = "dueNear";
             String keyword = "";
+            String viewMode = "group";
 
             if (filterQuery != null) {
                 for (String field : filterQuery.split("&")) {
@@ -256,6 +257,8 @@ public class App {
                                 field.substring(7), StandardCharsets.UTF_8);
                     } else if (field.startsWith("status=")) {
                         filterStatus = field.substring(7);
+                    } else if (field.startsWith("view=")) {
+                        viewMode = field.substring(5);
                     } else if (field.startsWith("sort=")) {
                         sortOrder = field.substring(5);
                     } else if (field.startsWith("keyword=")) {
@@ -273,7 +276,9 @@ public class App {
                     + "&sort="
                     + java.net.URLEncoder.encode(sortOrder, StandardCharsets.UTF_8)
                     + "&keyword="
-                    + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8);
+                    + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8)
+                    + "&view="
+                    + java.net.URLEncoder.encode(viewMode, StandardCharsets.UTF_8);
             html += "<form method='post' action='/add?"
                     + escapeHtml(listQuery) + "'>"
                     + categorySelect(null)
@@ -301,8 +306,8 @@ public class App {
                         + java.net.URLEncoder.encode(category, StandardCharsets.UTF_8)
                         + "&status=" + java.net.URLEncoder.encode(filterStatus, StandardCharsets.UTF_8)
                         + "&sort=" + java.net.URLEncoder.encode(sortOrder, StandardCharsets.UTF_8)
-                        + "&keyword=" + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8);
-
+                        + "&keyword=" + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8)
+                        + "&view=" + java.net.URLEncoder.encode(viewMode, StandardCharsets.UTF_8);
                 html += "<a class='category-button" + active
                         + "' href='/?" + escapeHtml(categoryQuery) + "'>"
                         + escapeHtml(categoryLabel) + "</a> ";
@@ -313,15 +318,12 @@ public class App {
             html += "<form method='get' action='/'>"
                     + "<input type='hidden' name='filter' value='"
                     + escapeHtml(filterCategory) + "'>"
-                    + "<label>完了状態：</label>" + "<select name='status'>"
-                    + "<option value='all'"
-                    + (filterStatus.equals("all") ? " selected" : "") + ">全部</option>"
-                    + "<option value='undone'"
-                    + (filterStatus.equals("undone") ? " selected" : "") + ">未完了</option>"
-                    + "<option value='done'"
-                    + (filterStatus.equals("done") ? " selected" : "") + ">完了</option>"
-                    + "</select>"
-                    + "<label>並べ替え：</label>"
+                    + "<div class='view-switch'>"
+                    + "<button type='submit' name='view' value='list' class='"
+                    + (viewMode.equals("list") ? "active" : "") + "'>一覧表示</button>"
+                    + "<button type='submit' name='view' value='group' class='"
+                    + (viewMode.equals("group") ? "active" : "") + "'>グループ表示</button>"
+                    + "</div>" + "<label>並べ替え：</label>"
                     + "<select name='sort'>"
                     + "<option value='old'"
                     + (sortOrder.equals("old") ? " selected" : "") + ">古い順</option>"
@@ -338,8 +340,8 @@ public class App {
                     + "<input type='search' name='keyword' "
                     + "placeholder='タイトルを検索' value='"
                     + escapeHtml(keyword) + "'>"
-                    + "<button type='submit'>適用</button>"
-                    + " <a href='/'>リセット</a>"
+                    + "<button type='submit' name='view' value='"
+                    + escapeHtml(viewMode) + "'>適用</button>" + " <a href='/'>リセット</a>"
                     + "</form>";
             List<Todo> todos = readTodos();
             // データベース全体の完了済みTodoの件数を数える
@@ -368,13 +370,6 @@ public class App {
                 }
 
                 todos = filteredTodos;
-            }
-
-            // 完了状態でTodoを絞り込む
-            if (filterStatus.equals("undone")) {
-                todos.removeIf(todo -> todo.isDone());
-            } else if (filterStatus.equals("done")) {
-                todos.removeIf(todo -> !todo.isDone());
             }
 
             // Todoの件数を計算する
@@ -429,58 +424,98 @@ public class App {
                     + "<button type='submit'"
                     + (allDoneCount == 0 ? " disabled" : "")
                     + ">完了済みを一括削除（" + allDoneCount + "件）</button>" + "</form>";
-            if (todos.isEmpty()) { // 一覧が 0 件なら、代わりにメッセージを表示します。
-                html += "<p>なんにもなし！</p>";
+            List<List<Todo>> displayGroups = new ArrayList<>();
+
+            if (viewMode.equals("group")) {
+                List<Todo> undoneTodos = new ArrayList<>();
+                List<Todo> doneTodos = new ArrayList<>();
+
+                for (Todo todo : todos) {
+                    if (todo.isDone()) {
+                        doneTodos.add(todo);
+                    } else {
+                        undoneTodos.add(todo);
+                    }
+                }
+
+                displayGroups.add(undoneTodos);
+                displayGroups.add(doneTodos);
             } else {
-                html += "<ul>"; // HTML（ページの表示を指定する書き方）で、箇条書きを始めます。
-                for (Todo todo : todos) { // ★変更 一覧から Todo を順番に 1 件ずつ取り出します。
-                    String mark = ""; // ★変更 印は最初は空にしておきます。
-                    if (todo.isDone()) { // ★変更 完了している項目だけ、印を付けます。
-                        mark = " ✔"; // ★変更 タイトルの後ろに付ける印です。
-                    } // ★変更 印を付ける処理を終えます。
-                      // カテゴリの表示内容を決める
-                    String categoryText = "未分類";
+                displayGroups.add(todos);
+            }
 
-                    if (todo.getCategory() != null) {
-                        categoryText = todo.getCategory();
-                    }
-                    String dueDateText = "未設定";
+            for (int i = 0; i < displayGroups.size(); i++) {
+                List<Todo> group = displayGroups.get(i);
 
-                    if (todo.getDueDate() != null) {
-                        dueDateText = todo.getDueDate().replace("-", "/");
+                if (viewMode.equals("group")) {
+                    if (i == 0) {
+                        html += "<h2>未完了（" + group.size() + "件）</h2>";
+                    } else {
+                        html += "<details open class='completed-group'>"
+                                + "<summary>完了済み（" + group.size() + "件）</summary>";
                     }
-                    if (todo.getId() == editId) {
-                        String currentDueDate = "";
+                }
+
+                if (group.isEmpty()) {
+                    html += "<p>該当するTodoはありません</p>";
+                } else {
+                    html += "<ul>";
+
+                    for (Todo todo : group) {
+                        String mark = ""; // ★変更 印は最初は空にしておきます。
+                        if (todo.isDone()) { // ★変更 完了している項目だけ、印を付けます。
+                            mark = " ✔"; // ★変更 タイトルの後ろに付ける印です。
+                        } // ★変更 印を付ける処理を終えます。
+                          // カテゴリの表示内容を決める
+                        String categoryText = "未分類";
+
+                        if (todo.getCategory() != null) {
+                            categoryText = todo.getCategory();
+                        }
+                        String dueDateText = "未設定";
 
                         if (todo.getDueDate() != null) {
-                            currentDueDate = todo.getDueDate();
+                            dueDateText = todo.getDueDate().replace("-", "/");
                         }
+                        if (todo.getId() == editId) {
+                            String currentDueDate = "";
 
-                        html += "<li><form method='post' action='/edit?id=" + todo.getId()
-                                + "&amp;" + escapeHtml(listQuery) + "'>"
-                                + categorySelect(todo.getCategory())
-                                + "<input name='todo' value='"
-                                + escapeHtml(todo.getTitle()) + "' required>"
-                                + "<input type='date' name='dueDate' value='" + escapeHtml(currentDueDate) + "'>"
-                                + "<button>保存</button>"
-                                + " <a href='/?" + escapeHtml(listQuery) + "'>取消</a>" + "</form></li>";
-                    } else {
-                        html += "<li>【" + escapeHtml(categoryText) + "】"
-                                + escapeHtml(todo.getTitle()) + mark
-                                + "（締切：" + escapeHtml(dueDateText) + "）"
-                                + " <a href='/?edit=" + todo.getId()
-                                + "&amp;" + escapeHtml(listQuery).replace("&amp;amp;", "&amp;") + "'>編集</a>"
-                                + " <a href='/done?id=" + todo.getId()
-                                + "&amp;" + escapeHtml(listQuery) + "'>"
-                                + (todo.isDone() ? "未完了に戻す" : "完了") + "</a>" + " <a href='/delete?id=" + todo.getId()
-                                + "&amp;" + escapeHtml(listQuery) + "'>削除</a></li>";
-                    }
-                } // すべての項目を追加したら、繰り返しを終えます。
-                html += "</ul>"; // 箇条書きを閉じます。
+                            if (todo.getDueDate() != null) {
+                                currentDueDate = todo.getDueDate();
+                            }
+
+                            html += "<li><form method='post' action='/edit?id=" + todo.getId()
+                                    + "&amp;" + escapeHtml(listQuery) + "'>"
+                                    + categorySelect(todo.getCategory())
+                                    + "<input name='todo' value='"
+                                    + escapeHtml(todo.getTitle()) + "' required>"
+                                    + "<input type='date' name='dueDate' value='" + escapeHtml(currentDueDate) + "'>"
+                                    + "<button>保存</button>"
+                                    + " <a href='/?" + escapeHtml(listQuery) + "'>取消</a>" + "</form></li>";
+                        } else {
+                            html += "<li>【" + escapeHtml(categoryText) + "】"
+                                    + escapeHtml(todo.getTitle()) + mark
+                                    + "（締切：" + escapeHtml(dueDateText) + "）"
+                                    + " <a href='/?edit=" + todo.getId()
+                                    + "&amp;" + escapeHtml(listQuery).replace("&amp;amp;", "&amp;") + "'>編集</a>"
+                                    + " <a href='/done?id=" + todo.getId()
+                                    + "&amp;" + escapeHtml(listQuery) + "'>"
+                                    + (todo.isDone() ? "未完了に戻す" : "完了") + "</a>" + " <a href='/delete?id="
+                                    + todo.getId()
+                                    + "&amp;" + escapeHtml(listQuery) + "'>削除</a></li>";
+                        }
+                    } // すべての項目を追加したら、繰り返しを終えます。
+                    html += "</ul>";
+                }
+
+                if (viewMode.equals("group") && i == 1) {
+                    html += "</details>";
+                }
             }
-            message = html + "</body></html>"; // ページ全体を返事の中身にします。
+
+            message = html + "</body></html>";
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8"); // HTML の返事で、文字の読み取り方は UTF-8
-                                                                                           // だと伝えます。
+            // だと伝えます。
         } else { // ★変更 /hello、/bye、/study の分岐を削除し、残りはここで受け取ります。
             message = "ページが見つかりません";
         }
@@ -498,7 +533,8 @@ public class App {
                 if (field.startsWith("filter=")
                         || field.startsWith("status=")
                         || field.startsWith("sort=")
-                        || field.startsWith("keyword=")) {
+                        || field.startsWith("keyword=")
+                        || field.startsWith("view=")) {
                     conditions.add(field);
                 }
             }
