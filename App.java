@@ -173,7 +173,7 @@ public class App {
             String query = exchange.getRequestURI().getQuery();
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 
-            if (query != null && query.startsWith("id=") && body.startsWith("todo=")) {
+            if (query != null && query.startsWith("id=")) {
                 try {
                     int id = Integer.parseInt(query.substring(3).split("&")[0]);
                     // 編集したタイトルと締め切り日を取得する
@@ -447,9 +447,10 @@ public class App {
                         }
 
                         html += "<li><form method='post' action='/edit?id=" + todo.getId()
-                                + "&amp;" + escapeHtml(listQuery) + "'>" + "<input name='todo' value='"
-                                + escapeHtml(todo.getTitle()) + "' required>"
+                                + "&amp;" + escapeHtml(listQuery) + "'>"
                                 + categorySelect(todo.getCategory())
+                                + "<input name='todo' value='"
+                                + escapeHtml(todo.getTitle()) + "' required>"
                                 + "<input type='date' name='dueDate' value='" + escapeHtml(currentDueDate) + "'>"
                                 + "<button>保存</button>"
                                 + " <a href='/?" + escapeHtml(listQuery) + "'>取消</a>" + "</form></li>";
