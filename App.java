@@ -14,6 +14,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList; // 項目を追加できる一覧を作るために使います。
+import java.util.Collections;
 import java.util.List; // 項目を順番に並べる一覧を扱うために使います。
 
 public class App {
@@ -242,6 +243,7 @@ public class App {
             String filterCategory = "";
             String filterStatus = "all";
             String sortOrder = "old";
+            String keyword = "";
 
             if (filterQuery != null) {
                 for (String field : filterQuery.split("&")) {
@@ -252,6 +254,9 @@ public class App {
                         filterStatus = field.substring(7);
                     } else if (field.startsWith("sort=")) {
                         sortOrder = field.substring(5);
+                    } else if (field.startsWith("keyword=")) {
+                        keyword = URLDecoder.decode(
+                                field.substring(8), StandardCharsets.UTF_8);
                     }
                 }
             }
@@ -262,8 +267,9 @@ public class App {
                     + "&status="
                     + java.net.URLEncoder.encode(filterStatus, StandardCharsets.UTF_8)
                     + "&sort="
-                    + java.net.URLEncoder.encode(sortOrder, StandardCharsets.UTF_8);
-
+                    + java.net.URLEncoder.encode(sortOrder, StandardCharsets.UTF_8)
+                    + "&keyword="
+                    + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8);
             html += "<form method='post' action='/add?"
                     + escapeHtml(listQuery) + "'>" + "<input name='todo'>"
                     + categorySelect(null)
@@ -313,7 +319,12 @@ public class App {
                     + (sortOrder.equals("dueNear") ? " selected" : "") + ">締切が近い順</option>"
                     + "<option value='dueFar'"
                     + (sortOrder.equals("dueFar") ? " selected" : "") + ">締切が遠い順</option>"
-                    + "</select>" + "<button type='submit'>適用</button>"
+                    + "</select>"
+                    + "<label>キーワード：</label>"
+                    + "<input type='search' name='keyword' "
+                    + "placeholder='タイトルを検索' value='"
+                    + escapeHtml(keyword) + "'>"
+                    + "<button type='submit'>適用</button>"
                     + "</form>";
             List<Todo> todos = readTodos();
 
@@ -344,9 +355,14 @@ public class App {
             }
 
             // Todoの件数を計算する
-            // Todoの並べ替え
+            // キーワードでTodoを絞り込む
+            if (!keyword.isBlank()) {
+                String searchWord = keyword.trim().toLowerCase(java.util.Locale.ROOT);
+
+                todos.removeIf(todo -> !todo.getTitle().toLowerCase(java.util.Locale.ROOT).contains(searchWord));
+            }
             if (sortOrder.equals("new")) {
-                todos.sort((a, b) -> Integer.compare(b.getId(), a.getId()));
+                Collections.reverse(todos);
             } else if (sortOrder.equals("name")) {
                 todos.sort((a, b) -> a.getTitle().compareTo(b.getTitle()));
             } else if (sortOrder.equals("dueNear")) {
@@ -450,7 +466,8 @@ public class App {
             for (String field : query.split("&")) {
                 if (field.startsWith("filter=")
                         || field.startsWith("status=")
-                        || field.startsWith("sort=")) {
+                        || field.startsWith("sort=")
+                        || field.startsWith("keyword=")) {
                     conditions.add(field);
                 }
             }
