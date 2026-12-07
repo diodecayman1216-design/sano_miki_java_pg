@@ -540,6 +540,16 @@ public class App {
                     + "  width: 100%;"
                     + "  min-width: 0;"
                     + "}"
+                    + "/* 完了チェックボックス */"
+                    + ".todo-checkbox {"
+                    + "  width: 18px;"
+                    + "  height: 18px;"
+                    + "  margin: 0 10px 0 0;"
+                    + "  padding: 0;"
+                    + "  accent-color: var(--green);"
+                    + "  vertical-align: middle;"
+                    + "  cursor: pointer;"
+                    + "}"
                     + "</style>"
                     + "</head><body><h1><a href='/' style='color:inherit;text-decoration:none;'>🍀 私のToDoリスト</a></h1>";
             String filterQuery = exchange.getRequestURI().getRawQuery();
@@ -649,8 +659,8 @@ public class App {
                     + "placeholder='タイトルを検索' value='"
                     + escapeHtml(keyword) + "'>"
                     + "<button type='submit' name='view' value='"
-                    + escapeHtml(viewMode) + "'>適用</button>" + " <a href='/'>リセット</a>"
-                    + "</form>";
+                    + escapeHtml(viewMode) + "'>適用</button>"
+                    + " <a href='/?view=" + escapeHtml(viewMode) + "'>リセット</a>" + "</form>";
             // データベース全体の完了済みTodoの件数を数える
             int allDoneCount = 0;
 
@@ -803,15 +813,16 @@ public class App {
                             String titleClass = todo.isDone() ? "completed-title" : "todo-title";
 
                             html += "<li>"
+                                    + "<input type='checkbox' class='todo-checkbox' aria-label='完了状態を切り替える'"
+                                    + (todo.isDone() ? " checked" : "")
+                                    + " onchange=\"location.href='/done?id=" + todo.getId()
+                                    + "&amp;" + escapeHtml(listQuery) + "'\">"
                                     + "<span class='category-label'>" + escapeHtml(categoryText) + "</span>"
-                                    + "<span class='" + titleClass + "'>" + escapeHtml(todo.getTitle()) + mark
-                                    + "</span>"
+                                    + "<span class='" + titleClass + "'>" + escapeHtml(todo.getTitle()) + "</span>"
                                     + " <span class='due-date'>（締切：" + escapeHtml(dueDateText) + "）</span>"
                                     + " <a href='/?edit=" + todo.getId()
                                     + "&amp;" + escapeHtml(listQuery).replace("&amp;amp;", "&amp;") + "'>編集</a>"
-                                    + " <a href='/done?id=" + todo.getId()
-                                    + "&amp;" + escapeHtml(listQuery) + "'>"
-                                    + (todo.isDone() ? "未完了に戻す" : "完了") + "</a>" + " <a href='/delete?id="
+                                    + " <a href='/delete?id="
                                     + todo.getId()
                                     + "&amp;" + escapeHtml(listQuery) + "'>削除</a></li>";
                         }
