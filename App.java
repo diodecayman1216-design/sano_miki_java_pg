@@ -215,7 +215,7 @@ public class App {
                 try {
                     int id = Integer.parseInt(query.substring(3).split("&")[0]);
                     if (path.equals("/done")) {
-                        updateTodo("UPDATE todos SET done = 1 WHERE id = ? AND done = 0", id);
+                        updateTodo("UPDATE todos SET done = 1 - done WHERE id = ?", id);
                     } else {
                         updateTodo("DELETE FROM todos WHERE id = ?", id);
                     }
@@ -461,8 +461,8 @@ public class App {
                                 + " <a href='/?edit=" + todo.getId()
                                 + "&amp;" + escapeHtml(listQuery).replace("&amp;amp;", "&amp;") + "'>編集</a>"
                                 + " <a href='/done?id=" + todo.getId()
-                                + "&amp;" + escapeHtml(listQuery) + "'>完了</a>"
-                                + " <a href='/delete?id=" + todo.getId()
+                                + "&amp;" + escapeHtml(listQuery) + "'>"
+                                + (todo.isDone() ? "未完了に戻す" : "完了") + "</a>" + " <a href='/delete?id=" + todo.getId()
                                 + "&amp;" + escapeHtml(listQuery) + "'>削除</a></li>";
                     }
                 } // すべての項目を追加したら、繰り返しを終えます。
