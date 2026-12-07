@@ -15,6 +15,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList; // 項目を追加できる一覧を作るために使います。
 import java.util.Collections;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List; // 項目を順番に並べる一覧を扱うために使います。
 
 public class App {
@@ -228,8 +230,17 @@ public class App {
         } else if (path.equals("/")) { // 「/」を開いたときにフォームと一覧を表示します。
             // 編集対象のIDを取得する
             int editId = -1;
+            int noticeEditId = -1;
             String query = exchange.getRequestURI().getQuery();
 
+            if (query != null && query.startsWith("noticeEdit=")) {
+                try {
+                    noticeEditId = Integer.parseInt(
+                            query.substring(11).split("&")[0]);
+                } catch (NumberFormatException e) {
+                    noticeEditId = -1;
+                }
+            }
             if (query != null && query.startsWith("edit=")) {
                 try {
                     editId = Integer.parseInt(query.substring(5).split("&")[0]);
@@ -268,7 +279,8 @@ public class App {
                 }
             }
 
-            // 現在の表示条件をまとめる
+            // 全Todoを読み込んで締切のお知らせを表示する
+            List<Todo> todos = readTodos(); // 現在の表示条件をまとめる
             String listQuery = "filter="
                     + java.net.URLEncoder.encode(filterCategory, StandardCharsets.UTF_8)
                     + "&status="
@@ -279,6 +291,7 @@ public class App {
                     + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8)
                     + "&view="
                     + java.net.URLEncoder.encode(viewMode, StandardCharsets.UTF_8);
+            html += deadlineNotice(todos, listQuery, noticeEditId);
             html += "<form method='post' action='/add?"
                     + escapeHtml(listQuery) + "'>"
                     + categorySelect(null)
@@ -343,7 +356,6 @@ public class App {
                     + "<button type='submit' name='view' value='"
                     + escapeHtml(viewMode) + "'>適用</button>" + " <a href='/'>リセット</a>"
                     + "</form>";
-            List<Todo> todos = readTodos();
             // データベース全体の完了済みTodoの件数を数える
             int allDoneCount = 0;
 
@@ -484,8 +496,9 @@ public class App {
                                 currentDueDate = todo.getDueDate();
                             }
 
-                            html += "<li><form method='post' action='/edit?id=" + todo.getId()
-                                    + "&amp;" + escapeHtml(listQuery) + "'>"
+                            html += "<li id='todo-" + todo.getId()
+                                    + "'><form method='post' action='/edit?id=" + todo.getId() + "&amp;"
+                                    + escapeHtml(listQuery) + "'>"
                                     + categorySelect(todo.getCategory())
                                     + "<input name='todo' value='"
                                     + escapeHtml(todo.getTitle()) + "' required>"
@@ -522,6 +535,111 @@ public class App {
         byte[] body = message.getBytes(StandardCharsets.UTF_8); // 文字を UTF-8 のルールで、送信できるデータに変えます。
         exchange.sendResponseHeaders(200, body.length); // 成功を表す 200 と、送るデータの長さを伝えます。
         exchange.getResponseBody().write(body); // 文字のデータをブラウザに送ります。
+    }
+
+    // 締切超過・締切間近のお知らせを作る
+    private static String deadlineNotice(List<Todo> todos, String listQuery, int noticeEditId) {
+        LocalDate today = LocalDate.now();
+
+        List<Todo> deadlineTodos = new ArrayList<>(todos);
+
+        deadlineTodos.sort(java.util.Comparator.comparing(
+                Todo::getDueDate,
+                java.util.Comparator.nullsLast(
+                        java.util.Comparator.naturalOrder())));
+
+        String overdueHtml = "";
+        String upcomingHtml = "";
+
+        int overdueCount = 0;
+        int upcomingCount = 0;
+
+        for (Todo todo : deadlineTodos) {
+            if (todo.isDone() || todo.getDueDate() == null
+                    || todo.getDueDate().isBlank()) {
+                continue;
+            }
+
+            LocalDate dueDate;
+
+            try {
+                dueDate = LocalDate.parse(todo.getDueDate());
+            } catch (java.time.format.DateTimeParseException e) {
+                continue;
+            }
+
+            long days = ChronoUnit.DAYS.between(today, dueDate);
+
+            String title = escapeHtml(todo.getTitle());
+            String date = escapeHtml(todo.getDueDate().replace("-", "/"));
+            String actions = " <a href='/?noticeEdit=" + todo.getId()
+                    + "&amp;" + escapeHtml(listQuery)
+                    + "'>編集</a>"
+                    + " <a href='/done?id=" + todo.getId()
+                    + "&amp;" + escapeHtml(listQuery)
+                    + "'>完了</a>";
+
+            if (todo.getId() == noticeEditId) {
+                title = "<form class='notice-edit' method='post' action='/edit?id="
+                        + todo.getId()
+                        + "&amp;" + escapeHtml(listQuery) + "'>"
+                        + categorySelect(todo.getCategory())
+                        + "<input name='todo' value='"
+                        + escapeHtml(todo.getTitle()) + "' required>"
+                        + "<input type='date' name='dueDate' value='"
+                        + escapeHtml(todo.getDueDate()) + "'>"
+                        + "<button type='submit'>保存</button>"
+                        + " <a href='/?" + escapeHtml(listQuery)
+                        + "'>取消</a></form>";
+
+                if (days < 0) {
+                    overdueCount++;
+                    overdueHtml += "<li>" + title + "</li>";
+                } else if (days <= 3) {
+                    upcomingCount++;
+                    upcomingHtml += "<li>" + title + "</li>";
+                }
+
+                continue;
+            }
+            if (days < 0) {
+                overdueCount++;
+
+                overdueHtml += "<li>" + title
+                        + "（" + date + "）"
+                        + " <strong>" + (-days) + "日超過</strong>"
+                        + actions + "</li>";
+            } else if (days <= 3) {
+                upcomingCount++;
+
+                String remaining = days == 0 ? "今日"
+                        : days == 1 ? "明日"
+                                : "あと" + days + "日";
+
+                upcomingHtml += "<li>" + title
+                        + "（" + date + "）"
+                        + " <strong>" + remaining + "</strong>"
+                        + actions + "</li>";
+            }
+        }
+
+        String html = "";
+
+        if (overdueCount > 0) {
+            html += "<section class='notice overdue'>"
+                    + "<h2>締切超過（" + overdueCount + "件）</h2>"
+                    + "<ul>" + overdueHtml + "</ul>"
+                    + "</section>";
+        }
+
+        if (upcomingCount > 0) {
+            html += "<section class='notice upcoming'>"
+                    + "<h2>締切間近（" + upcomingCount + "件）</h2>"
+                    + "<ul>" + upcomingHtml + "</ul>"
+                    + "</section>";
+        }
+
+        return html;
     }
 
     private static void redirectToList(HttpExchange exchange) throws IOException {
