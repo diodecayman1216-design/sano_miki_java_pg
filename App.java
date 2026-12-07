@@ -711,7 +711,20 @@ public class App {
             html += "</main>";
             html += "</div>";
 
-            message = html + "</body></html>";
+            message = html
+                    + "<script>"
+                    + "history.scrollRestoration = 'manual';"
+                    + "window.addEventListener('beforeunload', function() {"
+                    + "  sessionStorage.setItem('todoScroll', window.scrollY);"
+                    + "});"
+                    + "window.addEventListener('load', function() {"
+                    + "  const position = sessionStorage.getItem('todoScroll');"
+                    + "  if (position !== null) {"
+                    + "    window.scrollTo(0, Number(position));"
+                    + "  }"
+                    + "});"
+                    + "</script>"
+                    + "</body></html>";
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8"); // HTML の返事で、文字の読み取り方は UTF-8
             // だと伝えます。
         } else { // ★変更 /hello、/bye、/study の分岐を削除し、残りはここで受け取ります。
