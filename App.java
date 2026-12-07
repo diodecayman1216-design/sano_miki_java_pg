@@ -242,12 +242,11 @@ public class App {
                     + "<title>私のToDoリスト</title>"
                     + "<style>body { max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; }"
                     + "h1 { font-size: 1.5rem; }</style>"
-                    + "</head><body><h1>私のToDoリスト</h1>";
-            // URLから絞り込み条件を受け取る
+                    + "</head><body><h1><a href='/' style='color:inherit;text-decoration:none;'>私のToDoリスト</a></h1>"; // URLから絞り込み条件を受け取る
             String filterQuery = exchange.getRequestURI().getRawQuery();
             String filterCategory = "";
             String filterStatus = "all";
-            String sortOrder = "old";
+            String sortOrder = "dueNear";
             String keyword = "";
 
             if (filterQuery != null) {
@@ -276,12 +275,12 @@ public class App {
                     + "&keyword="
                     + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8);
             html += "<form method='post' action='/add?"
-                    + escapeHtml(listQuery) + "'>" + "<input name='todo'>"
+                    + escapeHtml(listQuery) + "'>"
                     + categorySelect(null)
+                    + "<input name='todo' placeholder='Todoを入力' required>"
                     + "<input type='date' name='dueDate'>"
                     + "<button>追加</button>"
-                    + "</form>";
-            // カテゴリ絞り込み用のフォーム
+                    + "</form>"; // カテゴリ絞り込み用のフォーム
             html += "<form method='get' action='/'>" + "<label>カテゴリで絞り込む：</label>"
                     + "<select name='filter'>"
                     + "<option value=''>すべて</option>";
@@ -330,6 +329,7 @@ public class App {
                     + "placeholder='タイトルを検索' value='"
                     + escapeHtml(keyword) + "'>"
                     + "<button type='submit'>適用</button>"
+                    + " <a href='/'>リセット</a>"
                     + "</form>";
             List<Todo> todos = readTodos();
             // データベース全体の完了済みTodoの件数を数える
