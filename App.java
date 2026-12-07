@@ -204,6 +204,11 @@ public class App {
 
             redirectToList(exchange);
             return;
+        } else if (path.equals("/deleteCompleted") && method.equals("POST")) {
+            deleteCompletedTodos();
+            redirectToList(exchange);
+            return;
+
         } else if ((path.equals("/done") || path.equals("/delete")) && method.equals("GET")) {
             String query = exchange.getRequestURI().getQuery();
             if (query != null && query.startsWith("id=") && query.length() > 3) {
@@ -327,6 +332,14 @@ public class App {
                     + "<button type='submit'>適用</button>"
                     + "</form>";
             List<Todo> todos = readTodos();
+            // データベース全体の完了済みTodoの件数を数える
+            int allDoneCount = 0;
+
+            for (Todo todo : todos) {
+                if (todo.isDone()) {
+                    allDoneCount++;
+                }
+            }
 
             // 選択されたカテゴリでTodoを絞り込む
             if (!filterCategory.isEmpty()) {
@@ -399,6 +412,13 @@ public class App {
             // 達成率と進捗バーを表示する
             html += "<p>達成率：" + progress + "%</p>";
             html += "<progress value='" + progress + "' max='100'></progress>";
+            // 完了済みTodoの一括削除ボタン
+            html += "<form method='post' action='/deleteCompleted?"
+                    + escapeHtml(listQuery) + "'"
+                    + " onsubmit=\"return confirm('表示条件に関係なく、すべての完了済みTodoを削除しますか？');\">"
+                    + "<button type='submit'"
+                    + (allDoneCount == 0 ? " disabled" : "")
+                    + ">完了済みを一括削除（" + allDoneCount + "件）</button>" + "</form>";
             if (todos.isEmpty()) { // 一覧が 0 件なら、代わりにメッセージを表示します。
                 html += "<p>なんにもなし！</p>";
             } else {
@@ -619,6 +639,15 @@ public class App {
             statement.setString(2, dueDate);
             statement.setString(3, category);
             statement.setInt(4, id);
+            statement.executeUpdate();
+        }
+    }
+
+    // 完了済みTodoを一括削除する
+    private static void deleteCompletedTodos() throws SQLException {
+        try (Connection connection = connect();
+                PreparedStatement statement = connection.prepareStatement(
+                        "DELETE FROM todos WHERE done = 1")) {
             statement.executeUpdate();
         }
     }
